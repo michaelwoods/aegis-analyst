@@ -66,11 +66,13 @@ class TestFrigateClient(unittest.TestCase):
         frame = self.client.get_frame_from_recording("front_door", ts)
         
         self.assertEqual(frame, b'frame_data')
-        # Check URL format (using slashes as per Frigate API)
-        args, kwargs = mock_get.call_args
-        # We check for the structure rather than exact hour due to timezone variability in tests
-        self.assertIn("/api/front_door/recordings/2026-01/", args[0])
-        self.assertTrue(args[0].endswith(".jpg"))
+        
+        # Check that we called the correct URL with params
+        mock_get.assert_called_with(
+            "http://mock-frigate:5000/api/front_door/snapshot.jpg",
+            params={"timestamp": 1769256000.0},
+            timeout=15
+        )
 
 if __name__ == '__main__':
     unittest.main()

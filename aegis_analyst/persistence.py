@@ -16,12 +16,12 @@ class PersistenceManager:
         try:
             with sqlite3.connect(self.db_path) as conn:
                 cursor = conn.cursor()
-                # Table for tracking processed Frigate events
+                # Table for tracking processed Frigate review items
                 cursor.execute("""
-                    CREATE TABLE IF NOT EXISTS processed_events (
-                        event_id TEXT PRIMARY KEY,
+                    CREATE TABLE IF NOT EXISTS processed_reviews (
+                        review_id TEXT PRIMARY KEY,
                         camera TEXT,
-                        label TEXT,
+                        severity TEXT,
                         timestamp REAL,
                         ai_description TEXT,
                         processed_at REAL
@@ -39,32 +39,32 @@ class PersistenceManager:
             logger.error(f"Failed to initialize database: {e}")
             raise
 
-    # --- Event Persistence ---
+    # --- Review Persistence ---
 
-    def is_event_processed(self, event_id: str) -> bool:
-        """Check if an event has already been processed."""
+    def is_review_processed(self, review_id: str) -> bool:
+        """Check if a review item has already been processed."""
         try:
             with sqlite3.connect(self.db_path) as conn:
                 cursor = conn.cursor()
-                cursor.execute("SELECT 1 FROM processed_events WHERE event_id = ?", (event_id,))
+                cursor.execute("SELECT 1 FROM processed_reviews WHERE review_id = ?", (review_id,))
                 return cursor.fetchone() is not None
         except Exception as e:
-            logger.error(f"Error checking event status: {e}")
+            logger.error(f"Error checking review status: {e}")
             return False
 
-    def mark_event_processed(self, event_id: str, camera: str, label: str, timestamp: float, description: str):
-        """Record a processed event."""
+    def mark_review_processed(self, review_id: str, camera: str, severity: str, timestamp: float, description: str):
+        """Record a processed review item."""
         try:
             with sqlite3.connect(self.db_path) as conn:
                 cursor = conn.cursor()
                 cursor.execute("""
-                    INSERT OR REPLACE INTO processed_events 
-                    (event_id, camera, label, timestamp, ai_description, processed_at)
+                    INSERT OR REPLACE INTO processed_reviews 
+                    (review_id, camera, severity, timestamp, ai_description, processed_at)
                     VALUES (?, ?, ?, ?, ?, ?)
-                """, (event_id, camera, label, timestamp, description, datetime.now().timestamp()))
+                """, (review_id, camera, severity, timestamp, description, datetime.now().timestamp()))
                 conn.commit()
         except Exception as e:
-            logger.error(f"Error marking event as processed: {e}")
+            logger.error(f"Error marking review as processed: {e}")
 
     def get_recent_descriptions(
         self, 
@@ -74,7 +74,7 @@ class PersistenceManager:
     ) -> list[Dict[str, Any]]:
         """Retrieve recent AI descriptions for reporting."""
         try:
-            query = "SELECT event_id, camera, label, timestamp, ai_description FROM processed_events"
+            query = "SELECT review_id, camera, severity, timestamp, ai_description FROM processed_reviews"
             params = []
             conditions = []
             
@@ -107,25 +107,25 @@ class PersistenceManager:
         """
         stats = {"global": {}, "camera": {}}
         try:
-            query = "SELECT camera, label, COUNT(*) as count FROM processed_events"
+            query = "SELECT camera, severity, COUNT(*) as count FROM processed_reviews"
             params = []
             if after:
                 query += " WHERE timestamp >= ?"
                 params.append(after)
-            query += " GROUP BY camera, label"
+            query += " GROUP BY camera, severity"
             
             with sqlite3.connect(self.db_path) as conn:
                 cursor = conn.cursor()
                 cursor.execute(query, params)
                 rows = cursor.fetchall()
                 
-                for camera, label, count in rows:
+                for camera, severity, count in rows:
                     # Global
-                    stats["global"][label] = stats["global"].get(label, 0) + count
+                    stats["global"][severity] = stats["global"].get(severity, 0) + count
                     # Per Camera
                     if camera not in stats["camera"]:
                         stats["camera"][camera] = {}
-                    stats["camera"][camera][label] = count
+                    stats["camera"][camera][severity] = count
                     
             return stats
         except Exception as e:

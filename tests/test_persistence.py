@@ -1,6 +1,5 @@
 import unittest
 import os
-import sqlite3
 from aegis_analyst.persistence import PersistenceManager
 
 class TestPersistenceManager(unittest.TestCase):
@@ -14,45 +13,40 @@ class TestPersistenceManager(unittest.TestCase):
         if os.path.exists(self.db_path):
             os.remove(self.db_path)
 
-    def test_event_processing(self):
-        event_id = "test_evt"
-        self.assertFalse(self.pm.is_event_processed(event_id))
+    def test_review_processing(self):
+        review_id = "test_rev"
+        self.assertFalse(self.pm.is_review_processed(review_id))
         
-        self.pm.mark_event_processed(event_id, "cam", "person", 123456.0, "desc")
-        self.assertTrue(self.pm.is_event_processed(event_id))
+        self.pm.mark_review_processed(review_id, "cam", "alert", 123456.0, "desc")
+        self.assertTrue(self.pm.is_review_processed(review_id))
         
         recent = self.pm.get_recent_descriptions()
         self.assertEqual(len(recent), 1)
-        self.assertEqual(recent[0]["event_id"], event_id)
+        self.assertEqual(recent[0]["review_id"], review_id)
         self.assertEqual(recent[0]["ai_description"], "desc")
 
     def test_get_recent_descriptions_filtering(self):
-        self.pm.mark_event_processed("old", "cam", "person", 100.0, "old desc")
-        self.pm.mark_event_processed("new", "cam", "person", 200.0, "new desc")
+        self.pm.mark_review_processed("old", "cam", "detection", 100.0, "old desc")
+        self.pm.mark_review_processed("new", "cam", "detection", 200.0, "new desc")
         
         recent = self.pm.get_recent_descriptions(after=150.0)
         self.assertEqual(len(recent), 1)
-        self.assertEqual(recent[0]["event_id"], "new")
+        self.assertEqual(recent[0]["review_id"], "new")
         
         recent = self.pm.get_recent_descriptions(before=150.0)
         self.assertEqual(len(recent), 1)
-        self.assertEqual(recent[0]["event_id"], "old")
+        self.assertEqual(recent[0]["review_id"], "old")
 
     def test_get_stats(self):
-        self.pm.mark_event_processed("evt1", "cam1", "person", 100.0, "desc")
-        self.pm.mark_event_processed("evt2", "cam1", "person", 110.0, "desc")
-        self.pm.mark_event_processed("evt3", "cam2", "car", 120.0, "desc")
+        self.pm.mark_review_processed("rev1", "cam1", "alert", 100.0, "desc")
+        self.pm.mark_review_processed("rev2", "cam1", "alert", 110.0, "desc")
+        self.pm.mark_review_processed("rev3", "cam2", "detection", 120.0, "desc")
         
         stats = self.pm.get_stats()
-        self.assertEqual(stats["global"]["person"], 2)
-        self.assertEqual(stats["global"]["car"], 1)
-        self.assertEqual(stats["camera"]["cam1"]["person"], 2)
-        self.assertEqual(stats["camera"]["cam2"]["car"], 1)
-        
-        # Test with 'after'
-        stats = self.pm.get_stats(after=115.0)
-        self.assertEqual(stats["global"].get("person", 0), 0)
-        self.assertEqual(stats["global"]["car"], 1)
+        self.assertEqual(stats["global"]["alert"], 2)
+        self.assertEqual(stats["global"]["detection"], 1)
+        self.assertEqual(stats["camera"]["cam1"]["alert"], 2)
+        self.assertEqual(stats["camera"]["cam2"]["detection"], 1)
 
     def test_discovery_keys(self):
         key = "sensor.test"

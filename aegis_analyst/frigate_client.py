@@ -41,6 +41,25 @@ class FrigateClient:
             logger.error(f"Error parsing Frigate events: {e}")
             return []
 
+    def get_reviews(
+        self, limit: int = 50, after: Optional[float] = None
+    ) -> list[dict]:
+        """
+        Fetch recent review items from Frigate.
+        """
+        url = f"{self.base_url}/api/review"
+        params: dict[str, Union[int, float, str]] = {"limit": limit}
+        if after:
+            params["after"] = after
+        
+        try:
+            response = requests.get(url, params=params, timeout=10)
+            response.raise_for_status()
+            return response.json()
+        except requests.RequestException as e:
+            logger.error(f"Error fetching reviews from Frigate: {e}")
+            return []
+
     def get_snapshot(self, event_id: str) -> Optional[bytes]:
         """
         Fetch the best snapshot for an event.
@@ -53,6 +72,18 @@ class FrigateClient:
             response.raise_for_status()
             if len(response.content) == 0:
                 return None
+            return response.content
+        except requests.RequestException:
+            return None
+
+    def get_review_snapshot(self, review_id: str) -> Optional[bytes]:
+        """
+        Fetch the snapshot for a review item.
+        """
+        url = f"{self.base_url}/api/review/{review_id}/thumbnail.jpg"
+        try:
+            response = requests.get(url, timeout=10)
+            response.raise_for_status()
             return response.content
         except requests.RequestException:
             return None

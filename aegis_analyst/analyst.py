@@ -122,7 +122,7 @@ class SecurityAnalyst:
         return "\n".join(lines)
 
     def _format_persisted_events_to_text(self, events: list[dict]) -> str:
-        """Convert list of persisted event dicts into a token-efficient text format."""
+        """Convert list of persisted review dicts into a token-efficient text format."""
         lines = []
         for e in events:
             # Persistent format from DB uses slightly different keys
@@ -130,7 +130,7 @@ class SecurityAnalyst:
             time_str = datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M:%S")
             line = (
                 f"- [{time_str}] {e.get('camera')}: "
-                f"{e.get('label')} - {e.get('ai_description')}"
+                f"{e.get('severity')} - {e.get('ai_description')}"
             )
             lines.append(line)
         return "\n".join(lines)

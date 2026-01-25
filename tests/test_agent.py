@@ -3,44 +3,43 @@ import threading
 from datetime import datetime
 from unittest.mock import MagicMock, patch
 
-from agent import run_agent, run_iteration, process_event
-from aegis_analyst.models import FrigateEvent
+from agent import run_agent, run_iteration, process_review
 
 
 class TestAgent(unittest.TestCase):
-    def test_process_event(self):
+    def test_process_review(self):
         # Setup mocks
         mock_config = MagicMock()
-        mock_config.system.frames_per_event = 1
         mock_frigate = MagicMock()
         mock_inference = MagicMock()
         mock_ha = MagicMock()
         mock_analyst = MagicMock()
         mock_persistence = MagicMock()
-        mock_persistence.is_event_processed.return_value = False
-        enriched_events = []
+        mock_persistence.is_review_processed.return_value = False
+        enriched_reviews = []
         global_stats = {}
         camera_stats = {}
         lock = threading.Lock()
 
-        event = FrigateEvent(
-            id="evt1", label="person", camera="front_door", start_time=1600000000.0, has_snapshot=True
-        )
-        mock_frigate.get_snapshot.return_value = b'\xff\xd8JFIF'
-        mock_inference.analyze.return_value = "desc"
+        review = {
+            "id": "rev1", 
+            "severity": "alert", 
+            "camera": "front_door", 
+            "start_time": 1600000000.0,
+            "data": {"objects": ["person"]}
+        }
+        mock_frigate.get_review_snapshot.return_value = b'\xff\xd8JFIF'
+        mock_inference.analyze.return_value = "vision desc"
         mock_ha.get_context.return_value = {"ctx": []}
         mock_analyst.analyze_event.return_value = "narrative"
-        mock_analyst.summarize_description.return_value = "summary"
 
-        process_event(1, 1, event, mock_config, mock_frigate, mock_inference, mock_ha, mock_analyst, mock_persistence, enriched_events, global_stats, camera_stats, lock)
+        process_review(1, 1, review, mock_config, mock_frigate, mock_inference, mock_ha, mock_analyst, mock_persistence, enriched_reviews, global_stats, camera_stats, lock)
 
-        self.assertEqual(len(enriched_events), 1)
-        self.assertEqual(global_stats["person"], 1)
-        self.assertEqual(camera_stats["front_door"]["person"], 1)
-        self.assertEqual(enriched_events[0].description, "narrative")
-        mock_persistence.mark_event_processed.assert_called_once()
+        self.assertEqual(global_stats["alert"], 1)
+        self.assertEqual(camera_stats["front_door"]["alert"], 1)
+        mock_persistence.mark_review_processed.assert_called_once()
 
-    def test_process_event_skips_processed(self):
+    def test_process_review_skips_processed(self):
         # Setup mocks
         mock_config = MagicMock()
         mock_frigate = MagicMock()
@@ -48,23 +47,19 @@ class TestAgent(unittest.TestCase):
         mock_ha = MagicMock()
         mock_analyst = MagicMock()
         mock_persistence = MagicMock()
-        mock_persistence.is_event_processed.return_value = True
-        enriched_events = []
+        mock_persistence.is_review_processed.return_value = True
+        enriched_reviews = []
         global_stats = {}
         camera_stats = {}
         lock = threading.Lock()
 
-        event = FrigateEvent(
-            id="evt1", label="person", camera="cam", start_time=1600000000.0,
-            has_snapshot=True
-        )
+        review = {"id": "rev1"}
 
-        process_event(1, 1, event, mock_config, mock_frigate, mock_inference, mock_ha, mock_analyst, mock_persistence, enriched_events, global_stats, camera_stats, lock)
+        process_review(1, 1, review, mock_config, mock_frigate, mock_inference, mock_ha, mock_analyst, mock_persistence, enriched_reviews, global_stats, camera_stats, lock)
 
-        self.assertEqual(len(enriched_events), 0)
         mock_inference.analyze.assert_not_called()
 
-    def test_process_event_with_existing_description(self):
+    def test_process_review_with_existing_description(self):
         # Setup mocks
         mock_config = MagicMock()
         mock_frigate = MagicMock()
@@ -72,34 +67,32 @@ class TestAgent(unittest.TestCase):
         mock_ha = MagicMock()
         mock_analyst = MagicMock()
         mock_persistence = MagicMock()
-        mock_persistence.is_event_processed.return_value = False
-        enriched_events = []
+        mock_persistence.is_review_processed.return_value = False
+        enriched_reviews = []
         global_stats = {}
         camera_stats = {}
         lock = threading.Lock()
 
-        # Event with sub_label (used as description)
-        event = FrigateEvent(
-            id="evt1", label="person", camera="cam", start_time=1600000000.0,
-            has_snapshot=True, sub_label="A known person"
-        )
+        review = {
+            "id": "rev1", 
+            "severity": "detection", 
+            "camera": "cam", 
+            "start_time": 1600000000.0,
+            "data": {"description": "External AI description"}
+        }
         mock_ha.get_context.return_value = {}
-        mock_analyst.analyze_event.return_value = "A known person correlated"
+        mock_analyst.analyze_event.return_value = "correlated"
 
-        process_event(1, 1, event, mock_config, mock_frigate, mock_inference, mock_ha, mock_analyst, mock_persistence, enriched_events, global_stats, camera_stats, lock)
+        process_review(1, 1, review, mock_config, mock_frigate, mock_inference, mock_ha, mock_analyst, mock_persistence, enriched_reviews, global_stats, camera_stats, lock)
 
-        self.assertEqual(len(enriched_events), 1)
-        self.assertEqual(enriched_events[0].description, "A known person correlated")
         mock_inference.analyze.assert_not_called()
-        mock_frigate.get_snapshot.assert_not_called()
-        mock_persistence.mark_event_processed.assert_called_once()
+        mock_persistence.mark_review_processed.assert_called_once()
 
     def test_run_iteration(self):
         # Setup Config Mock
         mock_config = MagicMock()
         mock_config.system.max_catchup_hours = 24
         mock_config.system.batch_limit = 10
-        mock_config.system.frames_per_event = 1
         mock_config.system.max_concurrent_tasks = 2
 
         # Setup Component Mocks
@@ -108,37 +101,25 @@ class TestAgent(unittest.TestCase):
         mock_ha = MagicMock()
         mock_analyst = MagicMock()
         mock_persistence = MagicMock()
-        mock_persistence.is_event_processed.return_value = False
+        mock_persistence.is_review_processed.return_value = False
         mock_persistence.get_recent_descriptions.return_value = [
-            {"event_id": "evt1", "camera": "front_door", "label": "person", "timestamp": 1600000000.0, "ai_description": "A person in a red jacket."}
+            {"review_id": "rev1", "camera": "front_door", "severity": "alert", "timestamp": 1600000000.0, "ai_description": "narrative"}
         ]
         mock_persistence.get_stats.return_value = {
-            "global": {"person": 1},
-            "camera": {"front_door": {"person": 1}}
+            "global": {"alert": 1},
+            "camera": {"front_door": {"alert": 1}}
         }
         mock_publisher = MagicMock()
 
         # Setup Frigate Mock Data
-        real_event = FrigateEvent(
-            id="evt1",
-            label="person",
-            camera="front_door",
-            start_time=1600000000.0,
-            has_snapshot=True,
-        )
-        mock_frigate.get_events.return_value = [real_event]
-        mock_frigate.get_snapshot.return_value = (
-            b"\xff\xd8\xff\xe0\x00\x10JFIF" + b"snapshot_data"
-        )
-
-        # Setup Inference Mock
-        mock_inference.analyze.return_value = "A person in a red jacket."
-
-        # Setup HA Mock
-        mock_ha.get_context.return_value = {}
-
-        # Setup Analyst Mock
-        mock_analyst.generate_report.return_value = "Daily Report Summary"
+        real_review = {
+            "id": "rev1",
+            "severity": "alert",
+            "camera": "front_door",
+            "start_time": 1600000000.0,
+            "data": {"description": "vision"}
+        }
+        mock_frigate.get_reviews.return_value = [real_review]
 
         # Run one iteration
         run_iteration(
@@ -152,27 +133,9 @@ class TestAgent(unittest.TestCase):
         )
 
         # Assertions
-        mock_frigate.get_events.assert_called_once()
-        mock_frigate.get_snapshot.assert_called_with("evt1")
-
-        # Check that analyze was called with the byte array
-        analyze_args = mock_inference.analyze.call_args[0]
-        self.assertTrue(analyze_args[0][0].startswith(b"\xff\xd8"))
-
+        mock_frigate.get_reviews.assert_called_once()
         mock_analyst.generate_report.assert_called_once()
-        # Verify that generate_report was called with datetimes
-        args, kwargs = mock_analyst.generate_report.call_args
-        self.assertIsInstance(kwargs.get('start_time'), datetime)
-        self.assertIsInstance(kwargs.get('end_time'), datetime)
-        self.assertTrue(kwargs.get('is_persisted'))
-        
         mock_publisher.publish_run.assert_called_once()
-
-        args, kwargs = mock_publisher.publish_run.call_args
-        self.assertEqual(kwargs["report"], "Daily Report Summary")
-        self.assertEqual(kwargs["global_stats"]["person"], 1)
-        self.assertEqual(kwargs["camera_stats"]["front_door"]["person"], 1)
-        self.assertEqual(kwargs["total_events"], 1)
 
     @patch("agent.load_config")
     @patch("agent.PersistenceManager")

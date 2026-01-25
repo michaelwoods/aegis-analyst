@@ -77,7 +77,7 @@ def integration_config():
             token="test",
             context_entities=["binary_sensor.front_door"],
         ),
-        system=SystemConfig(max_catchup_hours=1, batch_limit=1, frames_per_event=3),
+        system=SystemConfig(max_catchup_hours=1, batch_limit=10, frames_per_event=3, polling_interval_minutes=2),
     )
 
 
@@ -122,7 +122,7 @@ def test_end_to_end_pipeline(mock_infrastructure, integration_config):
         assert len(messages) > 0, "Agent did not publish any MQTT messages"
         
         # Verify event was persisted
-        assert real_persistence.is_event_processed("evt_1")
+        assert real_persistence.is_review_processed("rev_1")
 
         # Find the report attributes payload
         report_msg = next((m for m in messages if m["topic"].endswith("/daily_security_report/attributes")), None)
@@ -131,8 +131,8 @@ def test_end_to_end_pipeline(mock_infrastructure, integration_config):
         report_data = json.loads(report_msg["payload"])
         assert "Door opened" in report_data["content"] or "Summary" in report_data["content"]
 
-        # Find statistics payload
-        stat_msg = next((m for m in messages if m["topic"].endswith("/person_count/state")), None)
+        # Find statistics payload (now based on severity: alert, detection, etc)
+        stat_msg = next((m for m in messages if m["topic"].endswith("/alert_count/state")), None)
         assert stat_msg is not None
         assert stat_msg["payload"] == "1"
         

@@ -24,16 +24,41 @@ class TestInferenceEngine(unittest.TestCase):
         mock_response.raise_for_status.return_value = None
         mock_post.return_value = mock_response
 
-        # Pass a list of bytes with valid JPEG header
+        # Pass a list of bytes with valid JPEG data
         jpeg_data = b"\xff\xd8\xff\xe0\x00\x10JFIF" + b"image_data"
-        result = self.engine.analyze([jpeg_data], "Describe this")
+        # Also test WebP (RIFF)
+        webp_data = b"RIFF\x00\x00\x00\x00WEBPVP8"
+
+        # Check if PIL is available
+        try:
+            import PIL.Image  # noqa: F401
+            has_pil = True
+        except ImportError:
+            has_pil = False
+
+        if has_pil:
+            with patch("PIL.Image.open") as mock_open:
+                # Mock PIL conversion
+                mock_img_instance = Mock()
+                mock_open.return_value.__enter__.return_value = mock_img_instance
+                # Simulate saving to bytes
+                def save_side_effect(fp, format):
+                    fp.write(b"\xff\xd8\xff\xe0\x00\x10JFIF_CONVERTED")
+
+                mock_img_instance.convert.return_value.save.side_effect = save_side_effect
+
+                result = self.engine.analyze([jpeg_data, webp_data], "Describe this")
+                mock_open.assert_called()
+        else:
+            # If PIL is missing, we just verify it doesn't crash and skips conversion
+            result = self.engine.analyze([jpeg_data, webp_data], "Describe this")
 
         self.assertEqual(result, "A person walking")
         mock_post.assert_called_once()
         args, kwargs = mock_post.call_args
         self.assertEqual(kwargs["json"]["model"], "llava:7b")
         # Check that images are base64 encoded
-        self.assertIn("images", kwargs["json"])
+        self.assertEqual(len(kwargs["json"]["images"]), 2)
 
     @patch("nvr_agent.inference_engine.requests.post")
     def test_analyze_fallback(self, mock_post):

@@ -1,5 +1,6 @@
 import base64
 import logging
+from io import BytesIO
 
 import requests
 
@@ -27,10 +28,29 @@ class InferenceEngine:
             # - PNG:  Starts with b'\x89PNG'
             # - WebP: Starts with b'RIFF' (Frigate thumbnails are often WebP)
             if len(s) > 4 and (
-                s.startswith(b'\xff\xd8') 
-                or s.startswith(b'\x89PNG') 
-                or s.startswith(b'RIFF')
+                s.startswith(b"\xff\xd8")
+                or s.startswith(b"\x89PNG")
+                or s.startswith(b"RIFF")
             ):
+                # If it's WebP (RIFF), convert to JPEG for compatibility
+                if s.startswith(b"RIFF"):
+                    try:
+                        from PIL import Image
+
+                        with Image.open(BytesIO(s)) as img:
+                            with BytesIO() as output:
+                                img.convert("RGB").save(output, format="JPEG")
+                                s = output.getvalue()
+                    except ImportError:
+                        logger.error(
+                            "Pillow (PIL) is not installed. WebP conversion skipped. "
+                            "Ensure 'pillow' is in requirements.txt and system dependencies exist."
+                        )
+                    except Exception as e:
+                        logger.warning(
+                            f"Failed to convert WebP to JPEG: {e}. Sending original bytes."
+                        )
+
                 valid_snapshots.append(s)
             else:
                 # Log the first 20 bytes to help debug new formats or error messages (e.g. HTML/JSON)

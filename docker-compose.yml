@@ -1,10 +1,10 @@
-services:
-  # Base configuration shared by all profiles
-  x-agent-base: &agent-base
-    build: .
-    environment:
-      - PYTHONUNBUFFERED=1
+# Base configuration reused via YAML anchors
+x-agent-base: &agent-base
+  build: .
+  environment:
+    - PYTHONUNBUFFERED=1
 
+services:
   # --- Development Profile ---
   # Run with: docker compose --profile dev up
   agent-dev:

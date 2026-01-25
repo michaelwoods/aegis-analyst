@@ -15,9 +15,9 @@ A resilient, edge-optimized middleware that bridges the gap between **Frigate NV
 
 ```mermaid
 graph LR
-    Frigate[Frigate NVR] -- Events & Images --> Agent[Aegis Analyst]
-    Agent -- Inference Requests --> Ollama[Ollama LLM]
-    Agent -- Context Queries --> HA[Home Assistant]
+    Frigate[Frigate NVR] -- Review Items & Snapshots --> Agent[Aegis Analyst]
+    Agent -- Tier 1/3 Requests --> Ollama[Ollama LLM]
+    Agent -- Tier 2 Context --> HA[Home Assistant]
     Agent -- Discovery & States --> MQTT[MQTT Broker]
     MQTT --> HA
 ```
@@ -26,9 +26,19 @@ graph LR
 
 ```mermaid
 graph TD
-    Visual[Visual Evidence] -- Vision LLM --> Desc[Narrative Description]
-    Sensor[Sensor History] -- Context --> Desc
-    Desc -- Text LLM --> Final[Daily Security Briefing]
+    subgraph "Tier 1: Perception"
+    F[Frigate Review Item] -- Native GenAI or VLM --> Desc[Visual Description]
+    end
+
+    subgraph "Tier 2: Correlation"
+    Desc -- + HA History --> Corr[Semantic Narrative]
+    end
+
+    subgraph "Tier 3: Synthesis"
+    Corr -- Text LLM --> Brief[Daily Security Briefing]
+    end
+
+    Brief -- MQTT --> HA_S[Home Assistant Sensors]
 ```
 
 1.  **Perception (Tier 1):** [Frigate NVR](https://frigate.video/) detects objects and (ideally) generates a description using its native Generative AI. The agent retrieves these **Review Items**, prioritizing existing descriptions. If missing, it fallbacks to its own VLM logic.
@@ -82,7 +92,30 @@ ollama pull llama3
 ollama pull moondream
 ```
 
-### 2. Clone & Configure
+### 2. Deployment options
+
+#### Option A: Docker Compose (Recommended)
+Create a `docker-compose.yml` file and mount your configuration:
+
+```yaml
+services:
+  aegis-analyst:
+    image: ghcr.io/michaelwoods/aegis-analyst:latest
+    container_name: aegis-analyst
+    restart: unless-stopped
+    volumes:
+      - ./config.yaml:/app/config.yaml:ro
+      - ./data:/app/data
+    environment:
+      - TZ=America/New_York
+```
+
+Start the agent:
+```bash
+docker compose up -d aegis-analyst
+```
+
+#### Option B: Manual Installation (Development)
 Clone the repository and set up your environment:
 
 ```bash
@@ -104,14 +137,7 @@ Edit `config.yaml` to match your network environment:
 *   **Home Assistant:**
     *   `context_entities`: List of sensors (e.g., `binary_sensor.front_door`) to query for historical context.
 
-### 3. Deploy via Docker
-Start the agent container using the production profile:
-
-```bash
-docker compose --profile prod up -d
-```
-
-### 4. Automation (Optional)
+### 3. Automation (Optional)
 To run the agent on a schedule (e.g., every hour) without Docker, you can use **Cron**:
 
 ```bash

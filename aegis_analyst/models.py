@@ -1,11 +1,15 @@
 from typing import Any, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 
 
 class FrigateEvent(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
     id: str
     label: str
+    sub_label: Optional[str] = None
+    frigate_description: Optional[str] = Field(None, alias="description")
     camera: str
     start_time: float
     end_time: Optional[float] = None

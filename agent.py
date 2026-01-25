@@ -51,53 +51,59 @@ def run_iteration(config, frigate, inference, ha, analyst, publisher):
             f"({event.label} on {event.camera})..."
         )
 
-        # Get Snapshots (Multi-frame support)
-        # We attempt to retrieve visual evidence in order of quality/reliability:
-        # 1. Dedicated Event Snapshot (Best quality, if enabled in Frigate)
-        # 2. Recording Frame (High quality, extracted from 24/7 video at event timestamp)
-        # 3. Thumbnail (Low quality/resolution, guaranteed to exist for events)
-        snapshots = []
+        # 0. Check if Frigate already has a Generative AI description
+        description = event.frigate_description or event.sub_label
+        if description:
+            logger.info(f"Using existing description from Frigate for {event.id}")
+        else:
+            # Perception (Vision) - No existing description, we must generate one
+            # Get Snapshots (Multi-frame support)
+            # We attempt to retrieve visual evidence in order of quality/reliability:
+            # 1. Dedicated Event Snapshot (Best quality, if enabled in Frigate)
+            # 2. Recording Frame (High quality, extracted from 24/7 video at event timestamp)
+            # 3. Thumbnail (Low quality/resolution, guaranteed to exist for events)
+            snapshots = []
 
-        # 1. Try dedicated snapshot
-        if not event.has_snapshot:
-            logger.info(f"Event {event.id} metadata indicates no snapshot saved.")
+            # 1. Try dedicated snapshot
+            if not event.has_snapshot:
+                logger.info(f"Event {event.id} metadata indicates no snapshot saved.")
 
-        main_snapshot = frigate.get_snapshot(event.id)
+            main_snapshot = frigate.get_snapshot(event.id)
 
-        # 2. Fallback: Extract from video recording if snapshot fails
-        if not main_snapshot:
-            # Brief sleep to allow Frigate to finish writing if event is very recent
-            time.sleep(1)
-            logger.info(
-                f"Snapshot missing for {event.id}, attempting extraction from video..."
-            )
-            main_snapshot = frigate.get_frame_from_recording(
-                event.camera, event.start_time
-            )
+            # 2. Fallback: Extract from video recording if snapshot fails
+            if not main_snapshot:
+                # Brief sleep to allow Frigate to finish writing if event is very recent
+                time.sleep(1)
+                logger.info(
+                    f"Snapshot missing for {event.id}, attempting extraction from video..."
+                )
+                main_snapshot = frigate.get_frame_from_recording(
+                    event.camera, event.start_time
+                )
 
-        # 3. Last Resort: Try thumbnail
-        if not main_snapshot:
-            logger.info(
-                f"Recording frame missing for {event.id}, attempting thumbnail fallback..."
-            )
-            main_snapshot = frigate.get_thumbnails(event.id)
+            # 3. Last Resort: Try thumbnail
+            if not main_snapshot:
+                logger.info(
+                    f"Recording frame missing for {event.id}, attempting thumbnail fallback..."
+                )
+                main_snapshot = frigate.get_thumbnails(event.id)
 
-        if main_snapshot:
-            snapshots.append(main_snapshot)
-            logger.info(
-                f"Successfully acquired image for {event.id} "
-                f"(Size: {len(main_snapshot)} bytes)"
-            )
+            if main_snapshot:
+                snapshots.append(main_snapshot)
+                logger.info(
+                    f"Successfully acquired image for {event.id} "
+                    f"(Size: {len(main_snapshot)} bytes)"
+                )
 
-        if not snapshots:
-            logger.warning(
-                f"Skipping {event.id}: No visual data found (checked snapshot, recording, and thumbnail)."
-            )
-            continue
+            if not snapshots:
+                logger.warning(
+                    f"Skipping {event.id}: No visual data found (checked snapshot, recording, and thumbnail)."
+                )
+                continue
 
-        # Perception (Vision)
-        prompt = f"Describe this {event.label} detected on {event.camera} camera. Focus on security relevant details like clothing, activity, or vehicle type."
-        description = inference.analyze(snapshots, prompt)
+            # Perception (Vision)
+            prompt = f"Describe this {event.label} detected on {event.camera} camera. Focus on security relevant details like clothing, activity, or vehicle type."
+            description = inference.analyze(snapshots, prompt)
 
         # Investigation (HA Context)
         # We look slightly before and after the event for context

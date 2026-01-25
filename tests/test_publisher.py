@@ -1,6 +1,5 @@
 import unittest
 from unittest.mock import patch, Mock
-import json
 from aegis_analyst.publisher import MqttPublisher
 from aegis_analyst.config import MqttConfig
 

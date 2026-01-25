@@ -26,6 +26,34 @@ class TestPersistenceManager(unittest.TestCase):
         self.assertEqual(recent[0]["event_id"], event_id)
         self.assertEqual(recent[0]["ai_description"], "desc")
 
+    def test_get_recent_descriptions_filtering(self):
+        self.pm.mark_event_processed("old", "cam", "person", 100.0, "old desc")
+        self.pm.mark_event_processed("new", "cam", "person", 200.0, "new desc")
+        
+        recent = self.pm.get_recent_descriptions(after=150.0)
+        self.assertEqual(len(recent), 1)
+        self.assertEqual(recent[0]["event_id"], "new")
+        
+        recent = self.pm.get_recent_descriptions(before=150.0)
+        self.assertEqual(len(recent), 1)
+        self.assertEqual(recent[0]["event_id"], "old")
+
+    def test_get_stats(self):
+        self.pm.mark_event_processed("evt1", "cam1", "person", 100.0, "desc")
+        self.pm.mark_event_processed("evt2", "cam1", "person", 110.0, "desc")
+        self.pm.mark_event_processed("evt3", "cam2", "car", 120.0, "desc")
+        
+        stats = self.pm.get_stats()
+        self.assertEqual(stats["global"]["person"], 2)
+        self.assertEqual(stats["global"]["car"], 1)
+        self.assertEqual(stats["camera"]["cam1"]["person"], 2)
+        self.assertEqual(stats["camera"]["cam2"]["car"], 1)
+        
+        # Test with 'after'
+        stats = self.pm.get_stats(after=115.0)
+        self.assertEqual(stats["global"].get("person", 0), 0)
+        self.assertEqual(stats["global"]["car"], 1)
+
     def test_discovery_keys(self):
         key = "sensor.test"
         keys = self.pm.get_discovery_keys()

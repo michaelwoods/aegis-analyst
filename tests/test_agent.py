@@ -15,6 +15,7 @@ class TestAgent(unittest.TestCase):
         mock_frigate = MagicMock()
         mock_inference = MagicMock()
         mock_ha = MagicMock()
+        mock_analyst = MagicMock()
         mock_persistence = MagicMock()
         mock_persistence.is_event_processed.return_value = False
         enriched_events = []
@@ -28,8 +29,9 @@ class TestAgent(unittest.TestCase):
         mock_frigate.get_snapshot.return_value = b'\xff\xd8JFIF'
         mock_inference.analyze.return_value = "desc"
         mock_ha.get_context.return_value = {"ctx": []}
+        mock_analyst.summarize_description.return_value = "summary"
 
-        process_event(1, 1, event, mock_config, mock_frigate, mock_inference, mock_ha, mock_persistence, enriched_events, global_stats, camera_stats, lock)
+        process_event(1, 1, event, mock_config, mock_frigate, mock_inference, mock_ha, mock_analyst, mock_persistence, enriched_events, global_stats, camera_stats, lock)
 
         self.assertEqual(len(enriched_events), 1)
         self.assertEqual(global_stats["person"], 1)
@@ -43,6 +45,7 @@ class TestAgent(unittest.TestCase):
         mock_frigate = MagicMock()
         mock_inference = MagicMock()
         mock_ha = MagicMock()
+        mock_analyst = MagicMock()
         mock_persistence = MagicMock()
         mock_persistence.is_event_processed.return_value = True
         enriched_events = []
@@ -55,7 +58,7 @@ class TestAgent(unittest.TestCase):
             has_snapshot=True
         )
 
-        process_event(1, 1, event, mock_config, mock_frigate, mock_inference, mock_ha, mock_persistence, enriched_events, global_stats, camera_stats, lock)
+        process_event(1, 1, event, mock_config, mock_frigate, mock_inference, mock_ha, mock_analyst, mock_persistence, enriched_events, global_stats, camera_stats, lock)
 
         self.assertEqual(len(enriched_events), 0)
         mock_inference.analyze.assert_not_called()
@@ -66,6 +69,7 @@ class TestAgent(unittest.TestCase):
         mock_frigate = MagicMock()
         mock_inference = MagicMock()
         mock_ha = MagicMock()
+        mock_analyst = MagicMock()
         mock_persistence = MagicMock()
         mock_persistence.is_event_processed.return_value = False
         enriched_events = []
@@ -80,7 +84,7 @@ class TestAgent(unittest.TestCase):
         )
         mock_ha.get_context.return_value = {}
 
-        process_event(1, 1, event, mock_config, mock_frigate, mock_inference, mock_ha, mock_persistence, enriched_events, global_stats, camera_stats, lock)
+        process_event(1, 1, event, mock_config, mock_frigate, mock_inference, mock_ha, mock_analyst, mock_persistence, enriched_events, global_stats, camera_stats, lock)
 
         self.assertEqual(len(enriched_events), 1)
         self.assertEqual(enriched_events[0].description, "A known person")
@@ -103,6 +107,13 @@ class TestAgent(unittest.TestCase):
         mock_analyst = MagicMock()
         mock_persistence = MagicMock()
         mock_persistence.is_event_processed.return_value = False
+        mock_persistence.get_recent_descriptions.return_value = [
+            {"event_id": "evt1", "camera": "front_door", "label": "person", "timestamp": 1600000000.0, "ai_description": "A person in a red jacket."}
+        ]
+        mock_persistence.get_stats.return_value = {
+            "global": {"person": 1},
+            "camera": {"front_door": {"person": 1}}
+        }
         mock_publisher = MagicMock()
 
         # Setup Frigate Mock Data
@@ -151,6 +162,8 @@ class TestAgent(unittest.TestCase):
         args, kwargs = mock_analyst.generate_report.call_args
         self.assertIsInstance(kwargs.get('start_time'), datetime)
         self.assertIsInstance(kwargs.get('end_time'), datetime)
+        self.assertTrue(kwargs.get('is_persisted'))
+        
         mock_publisher.publish_run.assert_called_once()
 
         args, kwargs = mock_publisher.publish_run.call_args

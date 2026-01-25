@@ -66,21 +66,71 @@ class PersistenceManager:
         except Exception as e:
             logger.error(f"Error marking event as processed: {e}")
 
-    def get_recent_descriptions(self, limit: int = 100) -> list[Dict[str, Any]]:
+    def get_recent_descriptions(
+        self, 
+        after: Optional[float] = None, 
+        before: Optional[float] = None, 
+        limit: int = 100
+    ) -> list[Dict[str, Any]]:
         """Retrieve recent AI descriptions for reporting."""
         try:
+            query = "SELECT event_id, camera, label, timestamp, ai_description FROM processed_events"
+            params = []
+            conditions = []
+            
+            if after:
+                conditions.append("timestamp >= ?")
+                params.append(after)
+            if before:
+                conditions.append("timestamp <= ?")
+                params.append(before)
+                
+            if conditions:
+                query += " WHERE " + " AND ".join(conditions)
+                
+            query += " ORDER BY timestamp DESC LIMIT ?"
+            params.append(limit)
+            
             with sqlite3.connect(self.db_path) as conn:
                 conn.row_factory = sqlite3.Row
                 cursor = conn.cursor()
-                cursor.execute("""
-                    SELECT event_id, camera, label, timestamp, ai_description 
-                    FROM processed_events 
-                    ORDER BY timestamp DESC LIMIT ?
-                """, (limit,))
+                cursor.execute(query, params)
                 return [dict(row) for row in cursor.fetchall()]
         except Exception as e:
             logger.error(f"Error retrieving recent descriptions: {e}")
             return []
+
+    def get_stats(self, after: Optional[float] = None) -> Dict[str, Any]:
+        """
+        Get aggregated statistics from the database.
+        Returns a dict with 'global' and 'camera' keys.
+        """
+        stats = {"global": {}, "camera": {}}
+        try:
+            query = "SELECT camera, label, COUNT(*) as count FROM processed_events"
+            params = []
+            if after:
+                query += " WHERE timestamp >= ?"
+                params.append(after)
+            query += " GROUP BY camera, label"
+            
+            with sqlite3.connect(self.db_path) as conn:
+                cursor = conn.cursor()
+                cursor.execute(query, params)
+                rows = cursor.fetchall()
+                
+                for camera, label, count in rows:
+                    # Global
+                    stats["global"][label] = stats["global"].get(label, 0) + count
+                    # Per Camera
+                    if camera not in stats["camera"]:
+                        stats["camera"][camera] = {}
+                    stats["camera"][camera][label] = count
+                    
+            return stats
+        except Exception as e:
+            logger.error(f"Error retrieving stats from DB: {e}")
+            return stats
 
     # --- MQTT Discovery Persistence ---
 

@@ -22,7 +22,7 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-def process_event(i, total_found, event, config, frigate, inference, ha, persistence, enriched_events, global_stats, camera_stats, lock):
+def process_event(i, total_found, event, config, frigate, inference, ha, analyst, persistence, enriched_events, global_stats, camera_stats, lock):
     """Worker function to process a single event."""
     if persistence.is_event_processed(event.id):
         logger.info(f"Skipping already processed event {event.id}")
@@ -101,8 +101,14 @@ def process_event(i, total_found, event, config, frigate, inference, ha, persist
             if config.frigate.write_back_target == "description":
                 frigate.set_description(event.id, description)
             else:
-                # Default to sub_label
-                frigate.set_sub_label(event.id, event.camera, description)
+                # Default to sub_label - use a short summary for UI
+                short_summary = analyst.summarize_description(description)
+                
+                # Promotion logic: Add ALERT prefix for interesting labels
+                if event.label in ["person", "car"]:
+                    short_summary = f"ALERT: {short_summary}"
+                
+                frigate.set_sub_label(event.id, event.camera, short_summary)
 
     # Investigation (HA Context)
     context_start = start_dt - timedelta(seconds=10)
@@ -163,26 +169,32 @@ def run_iteration(config, frigate, inference, ha, analyst, persistence, publishe
         for i, event in enumerate(events, 1):
             executor.submit(
                 process_event, i, total_found, event, config, 
-                frigate, inference, ha, persistence, enriched_events, global_stats, camera_stats, lock
+                frigate, inference, ha, analyst, persistence, enriched_events, global_stats, camera_stats, lock
             )
 
     # Reporting (Synthesis)
     logger.info("Generating Daily Security Report...")
-    # Analyst expects a list of dicts for the prompt, so we dump the models
+    
+    # Use the DB to get ALL events in the window for the report, 
+    # not just the ones processed in this iteration.
+    recent_events = persistence.get_recent_descriptions(after=timestamp, limit=500)
+    db_stats = persistence.get_stats(after=timestamp)
+    
     report = analyst.generate_report(
-        [e.model_dump() for e in enriched_events],
+        recent_events,
         start_time=cutoff_time,
         end_time=now,
-        stats=global_stats
+        stats=db_stats["global"],
+        is_persisted=True
     )
 
     # Publish to MQTT
     logger.info("Publishing to Home Assistant via MQTT...")
     publisher.publish_run(
         report=report, 
-        global_stats=global_stats, 
-        camera_stats=camera_stats,
-        total_events=len(enriched_events)
+        global_stats=db_stats["global"], 
+        camera_stats=db_stats["camera"],
+        total_events=len(recent_events)
     )
     logger.info("Done.")
 

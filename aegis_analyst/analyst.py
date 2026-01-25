@@ -57,8 +57,24 @@ class SecurityAnalyst:
             """,
         )
 
+        # 3. Short Summary Prompt (For sub_label)
+        self.short_summary_prompt = PromptTemplate(
+            input_variables=["description"],
+            template="""
+            You are a security assistant. Summarize the following AI description into a very short phrase (max 10 words).
+            Focus on the most important identifier or action.
+            
+            DESCRIPTION:
+            {description}
+            
+            YOUR TASK:
+            Output ONLY the short phrase.
+            """,
+        )
+
         self.chunk_chain = self.chunk_prompt | self.llm
         self.summary_chain = self.summary_prompt | self.llm
+        self.short_summary_chain = self.short_summary_prompt | self.llm
 
     def _format_events_to_text(self, events: list[dict]) -> str:
         """Convert list of event dicts into a token-efficient text format."""
@@ -82,12 +98,35 @@ class SecurityAnalyst:
             lines.append(line)
         return "\n".join(lines)
 
+    def _format_persisted_events_to_text(self, events: list[dict]) -> str:
+        """Convert list of persisted event dicts into a token-efficient text format."""
+        lines = []
+        for e in events:
+            # Persistent format from DB uses slightly different keys
+            ts = e.get("timestamp", 0)
+            time_str = datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M:%S")
+            line = (
+                f"- [{time_str}] {e.get('camera')}: "
+                f"{e.get('label')} - {e.get('ai_description')}"
+            )
+            lines.append(line)
+        return "\n".join(lines)
+
+    def summarize_description(self, description: str) -> str:
+        """Generate a very short summary of a description."""
+        try:
+            return self.short_summary_chain.invoke({"description": description}).strip()
+        except Exception as e:
+            logger.error(f"Error summarizing description: {e}")
+            return description[:50]
+
     def generate_report(
         self, 
         events: list[dict], 
         start_time: datetime | None = None, 
         end_time: datetime | None = None,
-        stats: dict[str, int] | None = None
+        stats: dict[str, int] | None = None,
+        is_persisted: bool = False
     ) -> str:
         """
         Synthesize a final report using a Map-Reduce strategy to handle large context.
@@ -113,7 +152,11 @@ class SecurityAnalyst:
 
         if len(event_chunks) == 1:
             # If everything fits in one chunk, run the direct summary
-            events_text = self._format_events_to_text(events)
+            if is_persisted:
+                events_text = self._format_persisted_events_to_text(events)
+            else:
+                events_text = self._format_events_to_text(events)
+            
             try:
                 prompt_input = {
                     "summaries": timeframe_str + events_text,
@@ -130,7 +173,11 @@ class SecurityAnalyst:
         logger.info(f"Summarizing {len(events)} events in {len(event_chunks)} chunks...")
         chunk_summaries = []
         for i, chunk in enumerate(event_chunks, 1):
-            events_text = self._format_events_to_text(chunk)
+            if is_persisted:
+                events_text = self._format_persisted_events_to_text(chunk)
+            else:
+                events_text = self._format_events_to_text(chunk)
+            
             try:
                 logger.info(f"Processing summary chunk {i}/{len(event_chunks)}...")
                 prompt_input = {"events_text": events_text}

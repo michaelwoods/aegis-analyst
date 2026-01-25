@@ -126,3 +126,8 @@ def test_format_events_to_text(analyst):
     formatted = analyst._format_events_to_text(events)
     assert "- [2026-01-24 12:00:00] front_door: person - A person [Ctx: front_door=on]" in formatted
     assert "- [2026-01-24 12:05:00] driveway: car - A car" in formatted
+
+def test_summarize_description(analyst):
+    analyst.llm.return_value = "A short summary"
+    summary = analyst.summarize_description("A very long and detailed AI description")
+    assert summary == "A short summary"

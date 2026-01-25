@@ -27,3 +27,11 @@
 ## Phase 6: Refinement & Optimization
 - [ ] **Prompt Tuning:** Refine the `SecurityAnalyst` prompt.
 - [ ] **Performance:** Profile the agent on edge hardware.
+- [x] **Frigate GenAI support:** Skip local VLM if Frigate already provided a description.
+
+## Phase 7: Advanced Features
+- [ ] **Highlight Camera:** Implement an MQTT camera in Home Assistant that cycles through analysis snapshots.
+- [ ] **Frigate Enrichment:** Write analysis results back to Frigate events (sub_label/description).
+- [ ] **Facial Recognition:** Integrate person identification using Frigate's GenAI tools.
+- [ ] **License Plate Recognition (LPR):** Add LPR processing for vehicle events.
+- [ ] **Speed Estimation:** Implement vehicle speed checking using motion analysis.

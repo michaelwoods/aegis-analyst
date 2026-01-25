@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 from nvr_agent.config import load_config
 from nvr_agent.frigate_client import FrigateClient
 from nvr_agent.inference_engine import InferenceEngine
-from nvr_agent.publisher import HomeAssistantPublisher
+from nvr_agent.publisher import MqttPublisher
 
 def run_agent():
     # Load Config
@@ -16,7 +16,7 @@ def run_agent():
     # Initialize Components
     frigate = FrigateClient(config.frigate)
     inference = InferenceEngine(config.ollama)
-    publisher = HomeAssistantPublisher(config.home_assistant)
+    publisher = MqttPublisher(config.mqtt)
 
     # Calculate time window
     cutoff_time = datetime.now() - timedelta(hours=config.system.max_catchup_hours)

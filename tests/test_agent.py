@@ -7,7 +7,7 @@ class TestAgent(unittest.TestCase):
     @patch('agent.load_config')
     @patch('agent.FrigateClient')
     @patch('agent.InferenceEngine')
-    @patch('agent.HomeAssistantPublisher')
+    @patch('agent.MqttPublisher')
     def test_run_agent(self, MockPublisher, MockEngine, MockFrigate, mock_load_config):
         # Setup Config
         mock_config = MagicMock()
@@ -15,7 +15,7 @@ class TestAgent(unittest.TestCase):
         mock_config.system.batch_limit = 10
         mock_config.frigate = MagicMock()
         mock_config.ollama = MagicMock()
-        mock_config.home_assistant = MagicMock()
+        mock_config.mqtt = MagicMock()
         mock_load_config.return_value = mock_config
 
         # Setup Frigate Mock

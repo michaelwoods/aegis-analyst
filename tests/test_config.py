@@ -17,10 +17,11 @@ class TestConfig(unittest.TestCase):
                 "model": "llava:7b",
                 "fallback_model": "moondream"
             },
-            "home_assistant": {
-                "url": "http://test-ha:8123",
-                "token": "test-token",
-                "sensor_entity": "sensor.test_digest"
+            "mqtt": {
+                "broker": "test-broker",
+                "port": 1883,
+                "username": "user",
+                "password": "pass"
             },
             "system": {
                 "max_catchup_hours": 24,
@@ -38,7 +39,7 @@ class TestConfig(unittest.TestCase):
         config = load_config(self.test_config_path)
         self.assertIsInstance(config, AppConfig)
         self.assertEqual(config.frigate.url, "http://test-frigate:5000")
-        self.assertEqual(config.ollama.fallback_model, "moondream")
+        self.assertEqual(config.mqtt.broker, "test-broker")
         self.assertEqual(config.system.batch_limit, 10)
 
 if __name__ == '__main__':

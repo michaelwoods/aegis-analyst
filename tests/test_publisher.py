@@ -1,32 +1,75 @@
 import unittest
 from unittest.mock import patch, Mock
-from nvr_agent.publisher import HomeAssistantPublisher
-from nvr_agent.config import HomeAssistantConfig
+import json
+from nvr_agent.publisher import MqttPublisher
+from nvr_agent.config import MqttConfig
 
 class TestPublisher(unittest.TestCase):
     def setUp(self):
-        self.config = HomeAssistantConfig(
-            url="http://mock-ha:8123",
-            token="secret-token",
-            sensor_entity="sensor.test_digest"
+        self.config = MqttConfig(
+            broker="mock-broker",
+            port=1883,
+            username="user",
+            password="password",
+            topic_prefix="nvr_test"
         )
-        self.publisher = HomeAssistantPublisher(self.config)
 
-    @patch('nvr_agent.publisher.requests.post')
-    def test_publish_success(self, mock_post):
-        mock_response = Mock()
-        mock_response.raise_for_status.return_value = None
-        mock_post.return_value = mock_response
+    @patch('nvr_agent.publisher.mqtt.Client')
+    def test_connect_and_discovery(self, mock_client_cls):
+        mock_client = Mock()
+        mock_client_cls.return_value = mock_client
+        
+        publisher = MqttPublisher(self.config)
+        
+        # Check connection
+        mock_client.username_pw_set.assert_called_with("user", "password")
+        mock_client.connect.assert_called_with("mock-broker", 1883, 60)
+        mock_client.loop_start.assert_called_once()
+        
+        # Check Discovery Publish
+        expected_topic = "homeassistant/sensor/nvr_agent/digest/config"
+        mock_client.publish.assert_any_call(
+            expected_topic,
+            json.dumps({
+                "name": "NVR AI Digest",
+                "state_topic": "nvr_test/digest/state",
+                "json_attributes_topic": "nvr_test/digest/attributes",
+                "unique_id": "nvr_agent_digest",
+                "icon": "mdi:cctv-off",
+                "device": {
+                    "identifiers": ["nvr_agent_service"],
+                    "name": "NVR AI Agent",
+                    "model": "Frigate LLM Bridge",
+                    "manufacturer": "NVR Agent",
+                    "sw_version": "1.0.0"
+                }
+            }),
+            retain=True
+        )
 
+    @patch('nvr_agent.publisher.mqtt.Client')
+    def test_publish_update(self, mock_client_cls):
+        mock_client = Mock()
+        mock_client_cls.return_value = mock_client
+        
+        publisher = MqttPublisher(self.config)
+        
         attributes = {"events_count": 5}
-        self.publisher.publish("Active", attributes)
-
-        mock_post.assert_called_once()
-        args, kwargs = mock_post.call_args
-        self.assertEqual(kwargs['headers']['Authorization'], "Bearer secret-token")
-        self.assertEqual(kwargs['json']['state'], "Active")
-        self.assertEqual(kwargs['json']['attributes'], attributes)
-        self.assertTrue(args[0].endswith("/api/states/sensor.test_digest"))
+        publisher.publish("Active", attributes)
+        
+        # Check State Publish
+        mock_client.publish.assert_any_call(
+            "nvr_test/digest/state",
+            "Active",
+            retain=True
+        )
+        
+        # Check Attributes Publish
+        mock_client.publish.assert_any_call(
+            "nvr_test/digest/attributes",
+            json.dumps(attributes),
+            retain=True
+        )
 
 if __name__ == '__main__':
     unittest.main()

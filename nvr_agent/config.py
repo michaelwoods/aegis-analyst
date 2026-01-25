@@ -13,10 +13,13 @@ class OllamaConfig(BaseModel):
     model: str
     fallback_model: str
 
-class HomeAssistantConfig(BaseModel):
-    url: str
-    token: str
-    sensor_entity: str = "sensor.frigate_ai_digest"
+class MqttConfig(BaseModel):
+    broker: str
+    port: int = 1883
+    username: Optional[str] = None
+    password: Optional[str] = None
+    discovery_prefix: str = "homeassistant"
+    topic_prefix: str = "nvr_agent"
 
 class SystemConfig(BaseModel):
     max_catchup_hours: int = 48
@@ -25,7 +28,7 @@ class SystemConfig(BaseModel):
 class AppConfig(BaseModel):
     frigate: FrigateConfig
     ollama: OllamaConfig
-    home_assistant: HomeAssistantConfig
+    mqtt: MqttConfig
     system: SystemConfig
 
 def load_config(config_path: str = "config.yaml") -> AppConfig:

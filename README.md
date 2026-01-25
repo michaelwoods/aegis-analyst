@@ -6,7 +6,7 @@ A resilient, edge-optimized middleware that bridges the gap between **Frigate NV
 
 *   **Edge Optimized:** Designed specifically for consumer hardware (e.g., NVIDIA GTX 1060 6GB).
 *   **Fail-Over Inference:** Automatically switches from a high-quality 7B model (LLaVA) to a lightweight 1.8B model (Moondream) if VRAM is exhausted, ensuring continuous operation.
-*   **Home Assistant Integration:** Pushes a daily "AI Digest" and event logs directly to a Home Assistant sensor/entity.
+*   **Home Assistant Integration:** Automatically discovered via MQTT, pushing a daily "AI Digest" and event logs to a sensor.
 *   **Batch Processing:** intelligently batches requests to prevent thermal throttling and maintain system stability.
 
 ## 🛠️ Architecture
@@ -51,7 +51,7 @@ cp config.example.yaml config.yaml
 Edit `config.yaml` to match your network environment:
 *   **Frigate URL:** e.g., `http://192.168.1.50:5000`
 *   **Ollama URL:** e.g., `http://host.docker.internal:11434` (if running in Docker)
-*   **Home Assistant Token:** Your Long-Lived Access Token.
+*   **MQTT Broker:** e.g., `192.168.1.50` (Ensure MQTT integration is enabled in Home Assistant).
 
 ### 3. Deploy via Docker
 Start the agent container.
@@ -63,19 +63,21 @@ docker compose up -d
 ```
 
 ## 📊 Home Assistant Dashboard
-The agent publishes data to `sensor.frigate_ai_digest`. You can visualize this using a **Markdown Card** in Lovelace:
+The agent uses **MQTT Discovery** to automatically create the device and entities in Home Assistant. Look for "NVR AI Agent" in your Devices list.
+
+The main sensor is `sensor.nvr_ai_digest`. You can visualize events using a **Markdown Card** in Lovelace:
 
 ```yaml
 type: vertical-stack
 cards:
   - type: entity
-    entity: sensor.frigate_ai_digest
+    entity: sensor.nvr_ai_digest
     name: AI Scan Status
   - type: markdown
     title: Security Events (Last 24h)
     content: >
       ## 📝 Event Log
-      {% set events = state_attr('sensor.frigate_ai_digest', 'events') %}
+      {% set events = state_attr('sensor.nvr_ai_digest', 'events') %}
       {% if events %}
         {% for event in events %}
         **{{ event.time }}** • *{{ event.camera|replace('_', ' ')|title }}*

@@ -1,3 +1,4 @@
 requests
 pyyaml
 pydantic
+paho-mqtt

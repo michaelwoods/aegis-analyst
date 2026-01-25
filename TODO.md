@@ -41,17 +41,30 @@
 - [x] **MQTT Cleanup:** Implement logic to clear orphaned Home Assistant entities (via empty discovery payloads) when names change or statistics are no longer tracked.
 - [ ] Implement a simple web UI for history and manual reports.
 
-## Phase 8: Event-Driven Persistence & Frigate Review Integration
-- [ ] **State Persistence:** Implement a SQLite database to track processed events.
-    - Store `event_id`, `camera`, `label`, `timestamp`, `ai_description`, and `processed_flag`.
-    - Migrate MQTT discovery key cache from JSON to SQLite for unified persistence.
-- [ ] **Event-Driven Analysis:** Transition from hourly batches to a "Continuous Polling" model (e.g., every 1-5 minutes).
-    - Only process events that haven't been marked as `processed` in the DB.
-- [ ] **Hierarchical Summarization (Recursive Reporting):**
-    - Update the Daily Report generator to summarize the *AI descriptions* stored in the DB rather than re-processing raw event metadata.
-- [ ] **Frigate Review Augmentation:**
-    - Use the AI to set `sub_label` for immediate visual feedback in the "Review" UI.
-    - Add logic to "promote" important events by setting specific sub-labels (e.g., "ALERT: Unrecognized Person").
-- [ ] **Improved Write-back Handling:**
-    - Handle 422 errors from Frigate (likely due to sub-label length limits or API payload differences).
-    - Ensure AI descriptions are truncated if targeting `sub_label`.
+## Phase 8: Event-Driven Persistence & Frigate Review Integration (Completed)
+
+- [x] **State Persistence:** Implement a SQLite database to track processed events.
+
+    - [x] Store `event_id`, `camera`, `label`, `timestamp`, `ai_description`, and `processed_flag`.
+
+    - [x] Migrate MQTT discovery key cache from JSON to SQLite for unified persistence.
+
+- [x] **Event-Driven Analysis:** Transition from hourly batches to a "Continuous Polling" model (e.g., every 1-5 minutes).
+
+    - [x] Only process events that haven't been marked as `processed` in the DB.
+
+- [x] **Hierarchical Summarization (Recursive Reporting):**
+
+    - [x] Update the Daily Report generator to summarize the *AI descriptions* stored in the DB rather than re-processing raw event metadata.
+
+- [x] **Frigate Review Augmentation:**
+
+    - [x] Use the AI to set `sub_label` for immediate visual feedback in the "Review" UI.
+
+    - [x] Add logic to "promote" important events by setting specific sub-labels (e.g., "ALERT: Unrecognized Person").
+
+- [x] **Improved Write-back Handling:**
+
+    - [x] Handle 422 errors from Frigate (likely due to sub-label length limits or API payload differences).
+
+    - [x] Ensure AI descriptions are truncated if targeting `sub_label`.

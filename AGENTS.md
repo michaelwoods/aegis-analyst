@@ -2,40 +2,25 @@
 
 This document outlines the internal architecture and agentic patterns used by the Aegis Analyst.
 
-## 1. Agent Architecture
+## The Semantic Pipeline
 
-The Aegis Analyst follows a **Deterministic-to-Probabilistic Pipeline**. It bridges the gap between fixed object detection (Frigate) and semantic reasoning (Ollama VLMs).
+Aegis Analyst implements a **Tiered Correlation Architecture**:
 
-### 1.1 Core Components
+### Tier 1: Perception (Vision)
+- **Primary Source:** Frigate native GenAI (Ollama/OpenAI).
+- **Fallback:** Internal `InferenceEngine` using local VLM (LLaVA/Moondream).
+- **Goal:** Transform pixels into a raw narrative description.
 
-- **`FrigateClient` (The Observer):** 
-  - Responsibility: Acts as the data ingestor. 
-  - Pattern: **Robust Retrieval**. Polls for events and attempts to retrieve the best possible image evidence using a prioritized fallback chain (Snapshot -> Recording Frame -> Thumbnail).
-- **`InferenceEngine` (The Reasoner):**
-  - Responsibility: Interprets visual data into natural language.
-  - Pattern: **Fail-over Inference**. Automatically downgrades to a more efficient model (`fallback_model`) if the primary model fails. Performs strict validation on image bytes (magic checks) to prevent upstream LLM crashes.
-- **`HomeAssistantClient` (The Investigator):**
-  - Responsibility: Fetches temporal context from Home Assistant's History API.
-  - Pattern: **Resilient Querying**. Uses exponential backoff retries to handle API outages gracefully.
-- **`SecurityAnalyst` (The Aggregator):**
-  - Responsibility: Synthesizes a daily narrative report using LangChain.
-  - Pattern: **Token Optimization**. Converts raw event data into a dense text format to maximize the context window of local LLMs.
-- **`MqttPublisher` (The Reporter):**
-  - Responsibility: Translates internal intelligence into user-facing entities via MQTT.
-  - Pattern: **Granular Discovery**. Automatically creates individual sensors for statistics (`stat_person`) and a dedicated entity for the markdown report.
+### Tier 2: Investigation (Correlation)
+- **Agent:** `agent.py` processes Frigate **Review Items**.
+- **Context:** Queries Home Assistant for state history around the time of detection.
+- **Synthesis:** LLM correlates Tier 1 vision with HA context (e.g., "Person arrived" + "Door unlocked").
+- **Persistence:** Results are stored in SQLite (`data/aegis_analyst.db`) to ensure every event is processed exactly once.
 
-## 2. Decision Logic
-
-### 2.1 Event Processing
-The agent processes events in batches to protect GPU thermals on older hardware. 
-1. **Filtering:** Events are filtered by `after` timestamp and specific `cameras`/`zones` defined in `config.yaml`.
-2. **Analysis:** For each event, a prompt is dynamically constructed based on the detected label (e.g., "person", "car").
-
-### 2.2 Fail-over Pattern
-The `InferenceEngine` uses a try-except block around the primary model call. If a `requests` error or an Ollama error (like OOM) occurs:
-1. It logs the failure.
-2. It retries immediately using the `fallback_model`.
-3. This ensures the "Daily Digest" is always generated, even if the primary model is too heavy for the current VRAM state.
+### Tier 3: Reporting (Synthesis)
+- **Analyst:** `aegis_analyst/analyst.py` uses a Map-Reduce strategy.
+- **Source:** Summarizes the Tier 2 "Enriched Narratives" from the database.
+- **Outcome:** A cohesive, narrative daily security briefing.
 
 ## 3. Development Guidelines
 

@@ -1,0 +1,51 @@
+import unittest
+from unittest.mock import patch, Mock
+from nvr_agent.frigate_client import FrigateClient
+from nvr_agent.config import FrigateConfig
+
+class TestFrigateClient(unittest.TestCase):
+    def setUp(self):
+        self.config = FrigateConfig(
+            url="http://mock-frigate:5000",
+            cameras=["front_door"],
+            zones=["driveway"]
+        )
+        self.client = FrigateClient(self.config)
+
+    @patch('nvr_agent.frigate_client.requests.get')
+    def test_get_events_success(self, mock_get):
+        mock_response = Mock()
+        mock_response.json.return_value = [{"id": "123", "camera": "front_door"}]
+        mock_response.raise_for_status.return_value = None
+        mock_get.return_value = mock_response
+
+        events = self.client.get_events(limit=10, after=1600000000)
+        
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["id"], "123")
+        
+        mock_get.assert_called_once()
+        args, kwargs = mock_get.call_args
+        self.assertEqual(kwargs['params']['limit'], 10)
+        self.assertEqual(kwargs['params']['after'], 1600000000)
+        self.assertEqual(kwargs['params']['cameras'], "front_door")
+        self.assertEqual(kwargs['params']['zones'], "driveway")
+
+    @patch('nvr_agent.frigate_client.requests.get')
+    def test_get_snapshot_success(self, mock_get):
+        mock_response = Mock()
+        mock_response.content = b'image_data'
+        mock_response.raise_for_status.return_value = None
+        mock_get.return_value = mock_response
+
+        snapshot = self.client.get_snapshot("123")
+        self.assertEqual(snapshot, b'image_data')
+        
+        mock_get.assert_called_with(
+            "http://mock-frigate:5000/api/events/123/snapshot.jpg",
+            stream=True,
+            timeout=10
+        )
+
+if __name__ == '__main__':
+    unittest.main()

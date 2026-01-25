@@ -1,8 +1,8 @@
 import sqlite3
 import logging
-import json
 from datetime import datetime
-from typing import Set, Optional, Dict, Any
+from typing import Set, Optional, Dict, Any, Generator
+from contextlib import contextmanager
 
 logger = logging.getLogger(__name__)
 
@@ -11,10 +11,21 @@ class PersistenceManager:
         self.db_path = db_path
         self._init_db()
 
+    @contextmanager
+    def _get_connection(self) -> Generator[sqlite3.Connection, None, None]:
+        """Context manager for database connections with WAL mode enabled."""
+        conn = sqlite3.connect(self.db_path, timeout=30)
+        try:
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA synchronous=NORMAL")
+            yield conn
+        finally:
+            conn.close()
+
     def _init_db(self):
         """Initialize the database schema."""
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with self._get_connection() as conn:
                 cursor = conn.cursor()
                 # Table for tracking processed Frigate review items
                 cursor.execute("""
@@ -44,7 +55,7 @@ class PersistenceManager:
     def is_review_processed(self, review_id: str) -> bool:
         """Check if a review item has already been processed."""
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with self._get_connection() as conn:
                 cursor = conn.cursor()
                 cursor.execute("SELECT 1 FROM processed_reviews WHERE review_id = ?", (review_id,))
                 return cursor.fetchone() is not None
@@ -55,7 +66,7 @@ class PersistenceManager:
     def mark_review_processed(self, review_id: str, camera: str, severity: str, timestamp: float, description: str):
         """Record a processed review item."""
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with self._get_connection() as conn:
                 cursor = conn.cursor()
                 cursor.execute("""
                     INSERT OR REPLACE INTO processed_reviews 
@@ -91,7 +102,7 @@ class PersistenceManager:
             query += " ORDER BY timestamp DESC LIMIT ?"
             params.append(limit)
             
-            with sqlite3.connect(self.db_path) as conn:
+            with self._get_connection() as conn:
                 conn.row_factory = sqlite3.Row
                 cursor = conn.cursor()
                 cursor.execute(query, params)
@@ -114,7 +125,7 @@ class PersistenceManager:
                 params.append(after)
             query += " GROUP BY camera, severity"
             
-            with sqlite3.connect(self.db_path) as conn:
+            with self._get_connection() as conn:
                 cursor = conn.cursor()
                 cursor.execute(query, params)
                 rows = cursor.fetchall()
@@ -137,7 +148,7 @@ class PersistenceManager:
     def get_discovery_keys(self) -> Set[str]:
         """Load all discovered MQTT object IDs."""
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with self._get_connection() as conn:
                 cursor = conn.cursor()
                 cursor.execute("SELECT object_id FROM mqtt_discovery")
                 return {row[0] for row in cursor.fetchall()}
@@ -148,7 +159,7 @@ class PersistenceManager:
     def add_discovery_key(self, object_id: str):
         """Persist a new discovery key."""
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with self._get_connection() as conn:
                 cursor = conn.cursor()
                 cursor.execute("INSERT OR IGNORE INTO mqtt_discovery (object_id) VALUES (?)", (object_id,))
                 conn.commit()
@@ -158,7 +169,7 @@ class PersistenceManager:
     def remove_discovery_key(self, object_id: str):
         """Remove a discovery key from persistence."""
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with self._get_connection() as conn:
                 cursor = conn.cursor()
                 cursor.execute("DELETE FROM mqtt_discovery WHERE object_id = ?", (object_id,))
                 conn.commit()

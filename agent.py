@@ -68,33 +68,43 @@ def process_review(i, total_found, review, config, frigate, inference, ha, analy
 
     # Tier 2: Semantic Analysis (Investigation)
     # Correlate vision description with HA context
-    final_narrative = analyst.analyze_event(vision_description, ha_context)
+    try:
+        final_narrative = analyst.analyze_event(vision_description, ha_context)
+    except Exception as e:
+        logger.error(f"Failed semantic analysis for review {review_id}: {e}")
+        final_narrative = vision_description
 
     # 4. Optional: Write back to Frigate
     if config.frigate.write_back_enabled:
-        # For reviews, we typically set description as sub_label isn't standard for review items via API yet,
-        # but Frigate UI uses 'description' for GenAI results.
-        frigate.set_description(review_id, final_narrative)
+        try:
+            # For reviews, we typically set description as sub_label isn't standard for review items via API yet,
+            # but Frigate UI uses 'description' for GenAI results.
+            frigate.set_description(review_id, final_narrative)
+        except Exception as e:
+            logger.error(f"Failed write-back for review {review_id}: {e}")
 
     # Thread-safe updates
     with lock:
-        # Record as processed
-        persistence.mark_review_processed(
-            review_id=review_id,
-            camera=camera,
-            severity=severity,
-            timestamp=start_time_ts,
-            description=final_narrative
-        )
+        try:
+            # Record as processed
+            persistence.mark_review_processed(
+                review_id=review_id,
+                camera=camera,
+                severity=severity,
+                timestamp=start_time_ts,
+                description=final_narrative
+            )
 
-        # Update Global Stats (using severity)
-        global_stats[severity] = global_stats.get(severity, 0) + 1
-        
-        # Update Camera Stats
-        if camera not in camera_stats:
-            camera_stats[camera] = {}
-        cam_map = camera_stats[camera]
-        cam_map[severity] = cam_map.get(severity, 0) + 1
+            # Update Global Stats (using severity)
+            global_stats[severity] = global_stats.get(severity, 0) + 1
+            
+            # Update Camera Stats
+            if camera not in camera_stats:
+                camera_stats[camera] = {}
+            cam_map = camera_stats[camera]
+            cam_map[severity] = cam_map.get(severity, 0) + 1
+        except Exception as e:
+            logger.error(f"Failed to record state for review {review_id}: {e}")
 
 
 def run_iteration(config, frigate, inference, ha, analyst, persistence, publisher):
@@ -135,22 +145,29 @@ def run_iteration(config, frigate, inference, ha, analyst, persistence, publishe
     recent_items = persistence.get_recent_descriptions(after=timestamp, limit=500)
     db_stats = persistence.get_stats(after=timestamp)
     
-    report = analyst.generate_report(
-        recent_items,
-        start_time=cutoff_time,
-        end_time=now,
-        stats=db_stats["global"],
-        is_persisted=True
-    )
+    report = "Report generation failed."
+    try:
+        report = analyst.generate_report(
+            recent_items,
+            start_time=cutoff_time,
+            end_time=now,
+            stats=db_stats["global"],
+            is_persisted=True
+        )
+    except Exception as e:
+        logger.error(f"Critical error during report synthesis: {e}")
 
     # Publish to MQTT
     logger.info("Publishing to Home Assistant via MQTT...")
-    publisher.publish_run(
-        report=report, 
-        global_stats=db_stats["global"], 
-        camera_stats=db_stats["camera"],
-        total_events=len(recent_items)
-    )
+    try:
+        publisher.publish_run(
+            report=report, 
+            global_stats=db_stats["global"], 
+            camera_stats=db_stats["camera"],
+            total_events=len(recent_items)
+        )
+    except Exception as e:
+        logger.error(f"Failed to publish to MQTT: {e}")
     logger.info("Done.")
 
 

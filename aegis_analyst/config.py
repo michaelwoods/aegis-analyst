@@ -39,7 +39,7 @@ class SystemConfig(BaseModel):
     max_catchup_hours: int = 48
     batch_limit: int = 100
     frames_per_event: int = 1
-    polling_interval_minutes: int = 2
+    polling_interval_minutes: int = Field(2, gt=0)
     max_concurrent_tasks: int = 3
 
 

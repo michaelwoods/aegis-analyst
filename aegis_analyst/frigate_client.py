@@ -59,6 +59,23 @@ class FrigateClient:
         except requests.RequestException as e:
             logger.error(f"Error fetching reviews from Frigate: {e}")
             return []
+        except ValueError as e:
+            logger.error(f"Error parsing Frigate reviews JSON: {e}")
+            return []
+
+    def get_event(self, event_id: str) -> Optional[FrigateEvent]:
+        """
+        Fetch details for a single event.
+        """
+        url = f"{self.base_url}/api/events/{event_id}"
+        try:
+            response = requests.get(url, timeout=10)
+            response.raise_for_status()
+            data = response.json()
+            return FrigateEvent(**data)
+        except (requests.RequestException, ValueError, TypeError) as e:
+            logger.error(f"Error fetching event {event_id}: {e}")
+            return None
 
     def get_snapshot(self, event_id: str) -> Optional[bytes]:
         """

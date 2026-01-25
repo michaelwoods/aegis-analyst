@@ -25,7 +25,8 @@ services:
     profiles: ["prod"]
     container_name: nvr-agent
     restart: unless-stopped
-    # No volume mount; code is baked into the image via Dockerfile
+    volumes:
+      - ./config.yaml:/app/config.yaml:ro
     
   # --- Integration Test Profile ---
   # Run with: docker compose --profile test up

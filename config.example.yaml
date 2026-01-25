@@ -6,7 +6,8 @@ frigate:
 
 ollama:
   url: "http://localhost:11434"
-  model: "llava:7b"
+  vision_model: "llava:7b"
+  text_model: "llama3"
   fallback_model: "moondream"
 
 mqtt:
@@ -16,6 +17,14 @@ mqtt:
   password: "mqtt_password"
   topic_prefix: "nvr_agent"
 
+home_assistant:
+  url: "http://192.168.1.50:8123"
+  token: "eyJ0..." # Long-Lived Access Token
+  context_entities:
+    - binary_sensor.front_door
+    - lock.front_door
+
 system:
   max_catchup_hours: 24
   batch_limit: 10
+  frames_per_event: 1

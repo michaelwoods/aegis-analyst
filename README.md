@@ -100,7 +100,7 @@ Create a `docker-compose.yml` file and mount your configuration:
 ```yaml
 services:
   aegis-analyst:
-    image: michaelwoods/aegis-analyst:latest
+    image: ghcr.io/michaelwoods/aegis-analyst:latest
     container_name: aegis-analyst
     restart: unless-stopped
     volumes:
@@ -112,7 +112,7 @@ services:
 
 Start the agent:
 ```bash
-docker compose up -d
+docker compose up -d aegis-analyst
 ```
 
 #### Option B: Manual Installation (Development)

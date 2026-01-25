@@ -45,8 +45,25 @@ class FrigateClient:
             response = requests.get(url, timeout=10)
             response.raise_for_status()
             return response.content
+        except requests.RequestException:
+            return None
+
+    def get_frame_from_recording(self, camera: str, timestamp: float) -> Optional[bytes]:
+        """
+        Extract a frame from a recording at a specific timestamp.
+        Useful when snapshots are disabled.
+        """
+        from datetime import datetime
+        dt = datetime.fromtimestamp(timestamp)
+        # Format: /api/<camera_name>/recordings/<year>-<month>/<day>/<hour>/<minute>/<second>.jpg
+        url = f"{self.base_url}/api/{camera}/recordings/{dt.year}-{dt.month:02d}/{dt.day:02d}/{dt.hour:02d}/{dt.minute:02d}/{dt.second:02d}.jpg"
+        
+        try:
+            response = requests.get(url, timeout=15)
+            response.raise_for_status()
+            return response.content
         except requests.RequestException as e:
-            print(f"Error fetching snapshot for event {event_id}: {e}")
+            logger.error(f"Error extracting frame from recording for {camera}: {e}")
             return None
 
     def get_thumbnails(self, event_id: str) -> Optional[bytes]:

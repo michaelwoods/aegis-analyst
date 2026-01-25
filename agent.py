@@ -60,12 +60,25 @@ def run_agent():
         
         # Get Snapshots (Multi-frame support)
         snapshots = []
+        
+        # 1. Try dedicated snapshot
         main_snapshot = frigate.get_snapshot(event.id)
+        
+        # 2. Fallback: Extract from video recording if snapshot fails
+        if not main_snapshot:
+            logger.info(f"Snapshot missing for {event.id}, attempting extraction from video...")
+            main_snapshot = frigate.get_frame_from_recording(event.camera, event.start_time)
+            
+        # 3. Last Resort: Try thumbnail
+        if not main_snapshot:
+            logger.info(f"Recording frame missing for {event.id}, attempting thumbnail fallback...")
+            main_snapshot = frigate.get_thumbnails(event.id)
+
         if main_snapshot:
             snapshots.append(main_snapshot)
         
         if not snapshots:
-            logger.warning(f"Skipping {event.id}: No snapshot.")
+            logger.warning(f"Skipping {event.id}: No visual data found (checked snapshot, recording, and thumbnail).")
             continue
 
         # Perception (Vision)

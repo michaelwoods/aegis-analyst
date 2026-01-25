@@ -54,5 +54,23 @@ class TestFrigateClient(unittest.TestCase):
             timeout=10
         )
 
+    @patch('nvr_agent.frigate_client.requests.get')
+    def test_get_frame_from_recording(self, mock_get):
+        mock_response = Mock()
+        mock_response.content = b'frame_data'
+        mock_response.raise_for_status.return_value = None
+        mock_get.return_value = mock_response
+
+        # Use a fixed timestamp
+        ts = 1769256000.0
+        frame = self.client.get_frame_from_recording("front_door", ts)
+        
+        self.assertEqual(frame, b'frame_data')
+        # Check URL format (using slashes as per Frigate API)
+        args, kwargs = mock_get.call_args
+        # We check for the structure rather than exact hour due to timezone variability in tests
+        self.assertIn("/api/front_door/recordings/2026-01/", args[0])
+        self.assertTrue(args[0].endswith(".jpg"))
+
 if __name__ == '__main__':
     unittest.main()

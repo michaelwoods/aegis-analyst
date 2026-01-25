@@ -77,6 +77,20 @@ class TestFrigateClient(unittest.TestCase):
             timeout=15,
         )
 
+    @patch("aegis_analyst.frigate_client.requests.get")
+    def test_get_thumbnails(self, mock_get):
+        mock_response = Mock()
+        mock_response.content = b"thumb_data"
+        mock_response.raise_for_status.return_value = None
+        mock_get.return_value = mock_response
+
+        thumb = self.client.get_thumbnails("123")
+        self.assertEqual(thumb, b"thumb_data")
+        mock_get.assert_called_with(
+            "http://mock-frigate:5000/api/events/123/thumbnail.jpg",
+            timeout=10,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

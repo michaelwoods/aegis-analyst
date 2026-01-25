@@ -45,10 +45,7 @@ def test_generate_report_single_chunk(analyst):
         call_args = analyst.llm.invoke.call_args
 
     invoked_arg = call_args[0][0]
-    if hasattr(invoked_arg, "text"):
-        invoked_text = invoked_arg.text
-    else:
-        invoked_text = str(invoked_arg)
+    invoked_text = str(invoked_arg)
 
     assert "Timeframe: 2026-01-24 00:00:00 to 2026-01-24 23:59:00" in invoked_text
     assert "[2026-01-24 12:00:00]" in invoked_text
@@ -79,3 +76,53 @@ def test_generate_report_multi_chunk(analyst):
     )
     assert report == "Final Daily Report"
     assert analyst.llm.call_count == 3
+
+def test_generate_report_with_stats(analyst):
+    events = [
+        {
+            "time_str": "2026-01-24 12:00:00",
+            "event": {"camera": "front_door", "label": "person"},
+            "description": "A person",
+            "context": {},
+        }
+    ]
+    stats = {"person": 1, "car": 0}
+
+    analyst.llm.return_value = "Summary with stats."
+    report = analyst.generate_report(events, stats=stats)
+
+    assert report == "Summary with stats."
+    
+    # Verify stats were in the prompt
+    if not analyst.llm.invoke.called:
+        call_args = analyst.llm.call_args
+    else:
+        call_args = analyst.llm.invoke.call_args
+    
+    invoked_arg = call_args[0][0]
+    invoked_text = str(invoked_arg)
+    assert "- person: 1" in invoked_text
+    assert "- car: 0" in invoked_text
+
+def test_format_events_to_text(analyst):
+    events = [
+        {
+            "time_str": "2026-01-24 12:00:00",
+            "event": {"camera": "front_door", "label": "person"},
+            "description": "A person",
+            "context": {
+                "binary_sensor.front_door": [{"state": "on"}],
+                "sensor.nothing": []
+            },
+        },
+        {
+            "time_str": "2026-01-24 12:05:00",
+            "event": {"camera": "driveway", "label": "car"},
+            "description": "A car",
+            "context": {},
+        }
+    ]
+    
+    formatted = analyst._format_events_to_text(events)
+    assert "- [2026-01-24 12:00:00] front_door: person - A person [Ctx: front_door=on]" in formatted
+    assert "- [2026-01-24 12:05:00] driveway: car - A car" in formatted

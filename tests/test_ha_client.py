@@ -99,3 +99,16 @@ def test_get_history_retry_logic(ha_client):
         assert len(history) == 1
         assert history[0]["state"] == "on"
         assert mock_get.call_count == 3
+
+def test_get_history_empty_response(ha_client, requests_mock):
+    start = datetime(2026, 1, 24, 12, 0, 0)
+    end = datetime(2026, 1, 24, 12, 1, 0)
+    entity_id = "binary_sensor.front_door"
+
+    requests_mock.get(
+        f"http://mock-ha:8123/api/history/period/{start.isoformat()}",
+        json=[],
+    )
+
+    history = ha_client.get_history(entity_id, start, end)
+    assert history == []

@@ -89,6 +89,19 @@ class TestInferenceEngine(unittest.TestCase):
         args2, kwargs2 = mock_post.call_args_list[1]
         self.assertEqual(kwargs2["json"]["model"], "moondream")
 
+    def test_analyze_no_valid_snapshots(self):
+        # Test with empty list
+        result = self.engine.analyze([], "Describe this")
+        self.assertEqual(result, "No valid snapshots provided.")
+
+        # Test with invalid data (too short)
+        result = self.engine.analyze([b"too_short"], "Describe this")
+        self.assertEqual(result, "No valid snapshots provided.")
+
+        # Test with invalid header
+        result = self.engine.analyze([b"not_an_image_header_long_enough"], "Describe this")
+        self.assertEqual(result, "No valid snapshots provided.")
+
 
 if __name__ == "__main__":
     unittest.main()

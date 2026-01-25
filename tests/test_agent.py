@@ -1,17 +1,43 @@
 import unittest
+import threading
 from unittest.mock import MagicMock, patch
 
-from agent import run_agent, run_iteration
+from agent import run_agent, run_iteration, process_event
 from aegis_analyst.models import FrigateEvent
 
 
 class TestAgent(unittest.TestCase):
+    def test_process_event(self):
+        # Setup mocks
+        mock_config = MagicMock()
+        mock_config.system.frames_per_event = 1
+        mock_frigate = MagicMock()
+        mock_inference = MagicMock()
+        mock_ha = MagicMock()
+        enriched_events = []
+        stats = {}
+        lock = threading.Lock()
+
+        event = FrigateEvent(
+            id="evt1", label="person", camera="cam", start_time=1600000000.0, has_snapshot=True
+        )
+        mock_frigate.get_snapshot.return_value = b'\xff\xd8JFIF'
+        mock_inference.analyze.return_value = "desc"
+        mock_ha.get_context.return_value = {"ctx": []}
+
+        process_event(1, 1, event, mock_config, mock_frigate, mock_inference, mock_ha, enriched_events, stats, lock)
+
+        self.assertEqual(len(enriched_events), 1)
+        self.assertEqual(stats["person"], 1)
+        self.assertEqual(enriched_events[0].description, "desc")
+
     def test_run_iteration(self):
         # Setup Config Mock
         mock_config = MagicMock()
         mock_config.system.max_catchup_hours = 24
         mock_config.system.batch_limit = 10
         mock_config.system.frames_per_event = 1
+        mock_config.system.max_concurrent_tasks = 2
 
         # Setup Component Mocks
         mock_frigate = MagicMock()

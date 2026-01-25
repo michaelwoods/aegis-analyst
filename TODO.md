@@ -1,4 +1,4 @@
-# Project Roadmap: Agentic Rearchitecture & Robustness
+# Aegis Analyst: Project Roadmap
 
 ## Phase 1: Foundation & Dependencies (Completed)
 - [x] Update `requirements.txt` with `langchain`, `langchain-community`.
@@ -6,8 +6,8 @@
 - [x] Refactor `config.py` and `config.example.yaml` to support new architecture.
 
 ## Phase 2: Core Components (Completed)
-- [x] **Home Assistant Client (`nvr_agent/ha_client.py`)** (REST API)
-- [x] **Analyst Agent (`nvr_agent/analyst.py`)** (LangChain LCEL)
+- [x] **Home Assistant Client (`aegis_analyst/ha_client.py`)** (REST API)
+- [x] **Analyst Agent (`aegis_analyst/analyst.py`)** (LangChain LCEL)
 - [x] **Inference Engine Update** (Multi-frame support)
 
 ## Phase 3: Orchestration (Completed)

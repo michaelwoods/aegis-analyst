@@ -15,7 +15,7 @@ mqtt:
   port: 1883
   username: "mqtt_user"
   password: "mqtt_password"
-  topic_prefix: "nvr_agent"
+  topic_prefix: "aegis_analyst"
 
 home_assistant:
   url: "http://192.168.1.50:8123"

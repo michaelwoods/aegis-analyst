@@ -1,4 +1,4 @@
-# Video Analysis Agent (VAA) for Frigate NVR
+# Aegis Analyst for Frigate NVR
 
 A resilient, edge-optimized middleware that bridges the gap between **Frigate NVR**'s object detection and **Local LLMs** (via Ollama) to provide rich, narrative summaries of security events to **Home Assistant**.
 
@@ -43,8 +43,8 @@ ollama pull moondream
 Clone the repository and set up your environment:
 
 ```bash
-git clone https://github.com/your-username/nvr-agent.git
-cd nvr-agent
+git clone https://github.com/your-username/aegis-analyst.git
+cd aegis-analyst
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
@@ -72,9 +72,9 @@ docker compose --profile prod up -d
 The agent uses **MQTT Discovery** to automatically create devices and entities.
 
 ### Key Sensors
-*   `sensor.nvr_agent_status`: Current operational state (e.g., "Processed 50 events").
-*   `sensor.nvr_agent_daily_report`: Contains the full narrative summary in its `content` attribute.
-*   `sensor.nvr_agent_stat_[label]`: Individual count sensors for each object type (e.g., `sensor.nvr_agent_stat_person`).
+*   `sensor.aegis_analyst_status`: Current operational state (e.g., "Processed 50 events").
+*   `sensor.aegis_analyst_daily_report`: Contains the full narrative summary in its `content` attribute.
+*   `sensor.aegis_analyst_stat_[label]`: Individual count sensors for each object type (e.g., `sensor.aegis_analyst_stat_person`).
 
 ### Lovelace Card Example
 Visualize the report using a **Markdown Card**:
@@ -84,14 +84,14 @@ type: vertical-stack
 cards:
   - type: entities
     entities:
-      - entity: sensor.nvr_agent_status
+      - entity: sensor.aegis_analyst_status
         name: Status
-      - entity: sensor.nvr_agent_stat_person
+      - entity: sensor.aegis_analyst_stat_person
         name: People Detected
   - type: markdown
     title: Daily Security Briefing
     content: >
-      {{ state_attr('sensor.nvr_agent_daily_report', 'content') }}
+      {{ state_attr('sensor.aegis_analyst_daily_report', 'content') }}
 ```
 
 ## 🧑‍💻 Development
@@ -109,7 +109,7 @@ docker compose run --rm agent python3 -m unittest discover tests
 
 ### Project Structure
 *   `agent.py`: Main entry point and orchestration loop.
-*   `nvr_agent/`: Core logic packages (Frigate Client, Inference Engine, Publisher).
+*   `aegis_analyst/`: Core logic packages (Frigate Client, Inference Engine, Publisher).
 *   `tests/`: Unit tests mirroring the package structure.
 *   `AGENTS.md`: Documentation on internal agent architecture and patterns.
 

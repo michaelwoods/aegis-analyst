@@ -3,7 +3,7 @@ import logging
 from langchain_core.prompts import PromptTemplate
 from langchain_ollama import OllamaLLM
 
-from nvr_agent.config import OllamaConfig
+from aegis_analyst.config import OllamaConfig
 
 logger = logging.getLogger(__name__)
 

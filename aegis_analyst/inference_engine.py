@@ -4,7 +4,7 @@ from io import BytesIO
 
 import requests
 
-from nvr_agent.config import OllamaConfig
+from aegis_analyst.config import OllamaConfig
 
 logger = logging.getLogger(__name__)
 

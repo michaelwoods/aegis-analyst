@@ -3,8 +3,8 @@ from unittest.mock import Mock, patch
 
 import requests
 
-from nvr_agent.config import OllamaConfig
-from nvr_agent.inference_engine import InferenceEngine
+from aegis_analyst.config import OllamaConfig
+from aegis_analyst.inference_engine import InferenceEngine
 
 
 class TestInferenceEngine(unittest.TestCase):
@@ -17,7 +17,7 @@ class TestInferenceEngine(unittest.TestCase):
         )
         self.engine = InferenceEngine(self.config)
 
-    @patch("nvr_agent.inference_engine.requests.post")
+    @patch("aegis_analyst.inference_engine.requests.post")
     def test_analyze_primary_success(self, mock_post):
         mock_response = Mock()
         mock_response.json.return_value = {"response": "A person walking"}
@@ -60,7 +60,7 @@ class TestInferenceEngine(unittest.TestCase):
         # Check that images are base64 encoded
         self.assertEqual(len(kwargs["json"]["images"]), 2)
 
-    @patch("nvr_agent.inference_engine.requests.post")
+    @patch("aegis_analyst.inference_engine.requests.post")
     def test_analyze_fallback(self, mock_post):
         # Setup mock to fail first call, succeed second call
         # 1. Primary fails

@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from agent import run_agent, run_iteration
-from nvr_agent.models import FrigateEvent
+from aegis_analyst.models import FrigateEvent
 
 
 class TestAgent(unittest.TestCase):

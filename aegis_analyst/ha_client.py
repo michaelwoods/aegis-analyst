@@ -5,7 +5,7 @@ from typing import Any
 import requests
 from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_fixed
 
-from nvr_agent.config import HomeAssistantConfig
+from aegis_analyst.config import HomeAssistantConfig
 
 logger = logging.getLogger(__name__)
 

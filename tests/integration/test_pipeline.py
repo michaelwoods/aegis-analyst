@@ -4,7 +4,7 @@ from unittest.mock import patch
 import pytest
 
 from agent import run_agent
-from nvr_agent.config import (
+from aegis_analyst.config import (
     AppConfig,
     FrigateConfig,
     HomeAssistantConfig,
@@ -64,7 +64,7 @@ def integration_config():
             text_model="llama3",
             fallback_model="moondream",
         ),
-        mqtt=MqttConfig(broker="localhost", topic_prefix="test_agent"),
+        mqtt=MqttConfig(broker="localhost", topic_prefix="aegis_test"),
         home_assistant=HomeAssistantConfig(
             url="http://localhost:9090",
             token="test",
@@ -88,7 +88,7 @@ def test_end_to_end_pipeline(mock_infrastructure, integration_config):
 
     # We patch the MQTT Client to capture output, and load_config to inject our test config
     with (
-        patch("nvr_agent.publisher.mqtt.Client") as MockMqttClass,
+        patch("aegis_analyst.publisher.mqtt.Client") as MockMqttClass,
         patch("agent.load_config", return_value=integration_config),
     ):
         # Setup the mock MQTT instance

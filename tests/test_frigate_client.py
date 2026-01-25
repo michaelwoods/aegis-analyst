@@ -1,8 +1,8 @@
 import unittest
 from unittest.mock import Mock, patch
 
-from nvr_agent.config import FrigateConfig
-from nvr_agent.frigate_client import FrigateClient
+from aegis_analyst.config import FrigateConfig
+from aegis_analyst.frigate_client import FrigateClient
 
 
 class TestFrigateClient(unittest.TestCase):
@@ -12,7 +12,7 @@ class TestFrigateClient(unittest.TestCase):
         )
         self.client = FrigateClient(self.config)
 
-    @patch("nvr_agent.frigate_client.requests.get")
+    @patch("aegis_analyst.frigate_client.requests.get")
     def test_get_events_success(self, mock_get):
         mock_response = Mock()
         # Return complete dictionary satisfying FrigateEvent model
@@ -41,7 +41,7 @@ class TestFrigateClient(unittest.TestCase):
         self.assertEqual(kwargs["params"]["cameras"], "front_door")
         self.assertEqual(kwargs["params"]["zones"], "driveway")
 
-    @patch("nvr_agent.frigate_client.requests.get")
+    @patch("aegis_analyst.frigate_client.requests.get")
     def test_get_snapshot_success(self, mock_get):
         mock_response = Mock()
         mock_response.content = b"image_data"
@@ -55,7 +55,7 @@ class TestFrigateClient(unittest.TestCase):
             "http://mock-frigate:5000/api/events/123/snapshot.jpg", timeout=10
         )
 
-    @patch("nvr_agent.frigate_client.requests.get")
+    @patch("aegis_analyst.frigate_client.requests.get")
     def test_get_frame_from_recording(self, mock_get):
         mock_response = Mock()
         mock_response.content = b"frame_data"

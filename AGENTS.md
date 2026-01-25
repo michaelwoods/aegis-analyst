@@ -1,10 +1,10 @@
-# Video Analysis Agent (VAA) - Agent Documentation
+# Aegis Analyst - Agent Documentation
 
-This document outlines the internal architecture and agentic patterns used by the Video Analysis Agent.
+This document outlines the internal architecture and agentic patterns used by the Aegis Analyst.
 
 ## 1. Agent Architecture
 
-The VAA follows a **Deterministic-to-Probabilistic Pipeline**. It bridges the gap between fixed object detection (Frigate) and semantic reasoning (Ollama VLMs).
+The Aegis Analyst follows a **Deterministic-to-Probabilistic Pipeline**. It bridges the gap between fixed object detection (Frigate) and semantic reasoning (Ollama VLMs).
 
 ### 1.1 Core Components
 

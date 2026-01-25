@@ -1,7 +1,7 @@
 import pytest
 from unittest.mock import patch
-from nvr_agent.analyst import SecurityAnalyst
-from nvr_agent.config import OllamaConfig
+from aegis_analyst.analyst import SecurityAnalyst
+from aegis_analyst.config import OllamaConfig
 
 @pytest.fixture
 def ollama_config():
@@ -15,7 +15,7 @@ def ollama_config():
 @pytest.fixture
 def analyst(ollama_config):
     # Patch the OllamaLLM initialization
-    with patch('nvr_agent.analyst.OllamaLLM'):
+    with patch('aegis_analyst.analyst.OllamaLLM'):
         return SecurityAnalyst(ollama_config)
 
 def test_generate_report_single_chunk(analyst):

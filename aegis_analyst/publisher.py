@@ -3,7 +3,7 @@ import logging
 
 import paho.mqtt.client as mqtt
 
-from nvr_agent.config import MqttConfig
+from aegis_analyst.config import MqttConfig
 
 logger = logging.getLogger(__name__)
 
@@ -27,8 +27,8 @@ class MqttPublisher:
 
     def _get_device_info(self):
         return {
-            "identifiers": ["nvr_agent_service"],
-            "name": "NVR AI Agent",
+            "identifiers": ["aegis_analyst_service"],
+            "name": "Aegis Analyst",
             "model": "Frigate LLM Bridge",
             "manufacturer": "NVR Agent",
             "sw_version": "1.0.0",
@@ -73,12 +73,12 @@ class MqttPublisher:
 
     def _publish_discovery_payload(self, component: str, object_id: str, name: str, icon: str, state_class: str | None = None):
         """Generic discovery publisher."""
-        topic = f"{self.config.discovery_prefix}/{component}/nvr_agent/{object_id}/config"
+        topic = f"{self.config.discovery_prefix}/{component}/aegis_analyst/{object_id}/config"
         
         payload = {
             "name": name,
             "state_topic": f"{self.config.topic_prefix}/{object_id}/state",
-            "unique_id": f"nvr_agent_{object_id}",
+            "unique_id": f"aegis_analyst_{object_id}",
             "device": self._get_device_info(),
             "icon": icon,
             "availability_topic": f"{self.config.topic_prefix}/status",

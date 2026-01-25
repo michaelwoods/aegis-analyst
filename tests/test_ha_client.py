@@ -4,8 +4,8 @@ from unittest.mock import Mock, patch
 import pytest
 import requests
 
-from nvr_agent.config import HomeAssistantConfig
-from nvr_agent.ha_client import HomeAssistantClient
+from aegis_analyst.config import HomeAssistantConfig
+from aegis_analyst.ha_client import HomeAssistantClient
 
 
 @pytest.fixture

@@ -30,7 +30,7 @@ class MqttConfig(BaseModel):
     username: Optional[str] = None
     password: Optional[str] = None
     discovery_prefix: str = "homeassistant"
-    topic_prefix: str = "nvr_agent"
+    topic_prefix: str = "aegis_analyst"
 
 
 class SystemConfig(BaseModel):

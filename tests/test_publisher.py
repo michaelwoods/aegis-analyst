@@ -1,8 +1,8 @@
 import unittest
 from unittest.mock import patch, Mock
 import json
-from nvr_agent.publisher import MqttPublisher
-from nvr_agent.config import MqttConfig
+from aegis_analyst.publisher import MqttPublisher
+from aegis_analyst.config import MqttConfig
 
 class TestPublisher(unittest.TestCase):
     def setUp(self):
@@ -11,10 +11,10 @@ class TestPublisher(unittest.TestCase):
             port=1883,
             username="user",
             password="password",
-            topic_prefix="nvr_test"
+            topic_prefix="aegis_test"
         )
 
-    @patch('nvr_agent.publisher.mqtt.Client')
+    @patch('aegis_analyst.publisher.mqtt.Client')
     def test_connect_and_discovery(self, mock_client_cls):
         mock_client = Mock()
         mock_client_cls.return_value = mock_client
@@ -26,10 +26,10 @@ class TestPublisher(unittest.TestCase):
         mock_client.connect.assert_called_with("mock-broker", 1883, 60)
         
         # Check Discovery for Status
-        status_topic = "homeassistant/sensor/nvr_agent/status/config"
+        status_topic = "homeassistant/sensor/aegis_analyst/status/config"
         mock_client.publish.assert_any_call(status_topic, unittest.mock.ANY, retain=True)
 
-    @patch('nvr_agent.publisher.mqtt.Client')
+    @patch('aegis_analyst.publisher.mqtt.Client')
     def test_publish_run(self, mock_client_cls):
         mock_client = Mock()
         mock_client_cls.return_value = mock_client
@@ -41,21 +41,21 @@ class TestPublisher(unittest.TestCase):
         publisher.publish_run(report, stats, 10)
         
         # Check Availability
-        mock_client.publish.assert_any_call("nvr_test/status", "online", retain=True)
+        mock_client.publish.assert_any_call("aegis_test/status", "online", retain=True)
         
         # Check Report Attributes
         mock_client.publish.assert_any_call(
-            "nvr_test/daily_report/attributes", 
+            "aegis_test/daily_report/attributes", 
             json.dumps({"content": "Report content"}), 
             retain=True
         )
         
         # Check Statistics State
-        mock_client.publish.assert_any_call("nvr_test/stat_person/state", "5", retain=True)
-        mock_client.publish.assert_any_call("nvr_test/stat_car/state", "2", retain=True)
+        mock_client.publish.assert_any_call("aegis_test/stat_person/state", "5", retain=True)
+        mock_client.publish.assert_any_call("aegis_test/stat_car/state", "2", retain=True)
         
         # Check Dynamic Discovery for person (should happen once)
-        person_discovery = "homeassistant/sensor/nvr_agent/stat_person/config"
+        person_discovery = "homeassistant/sensor/aegis_analyst/stat_person/config"
         mock_client.publish.assert_any_call(person_discovery, unittest.mock.ANY, retain=True)
 
 if __name__ == '__main__':

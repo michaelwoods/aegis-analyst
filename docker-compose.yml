@@ -10,7 +10,7 @@ services:
   agent-dev:
     <<: *agent-base
     profiles: ["dev"]
-    container_name: nvr-agent-dev
+    container_name: aegis-analyst-dev
     volumes:
       - .:/app # Mount source for live editing/testing
     command: python agent.py
@@ -23,7 +23,7 @@ services:
   agent-prod:
     <<: *agent-base
     profiles: ["prod"]
-    container_name: nvr-agent
+    container_name: aegis-analyst
     restart: unless-stopped
     volumes:
       - ./config.yaml:/app/config.yaml:ro
@@ -34,7 +34,7 @@ services:
   agent-test:
     <<: *agent-base
     profiles: ["test"]
-    container_name: nvr-agent-test
+    container_name: aegis-analyst-test
     volumes:
       - .:/app
     environment:

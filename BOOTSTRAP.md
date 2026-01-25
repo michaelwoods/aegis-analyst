@@ -1,4 +1,4 @@
-Video Analysis Agent: Project Bootstrap Guide1. Project OverviewThe Video Analysis Agent (VAA) is a specialized middleware designed to bridge the gap between deterministic object detection (Frigate NVR) and probabilistic semantic understanding (Large Multimodal Models).It operates as a resilient batch process that:Ingests security events from Frigate NVR.Analyzes event snapshots using a local Vision-Language Model (VLM) running on constrained hardware (NVIDIA GTX 1060 6GB).Synthesizes narrative reports and statistics.Publishes intelligence to Home Assistant for user consumption.2. Architecture & Hardware Constraints2.1 The "Edge Intelligence" StackDetection Layer: Frigate NVR + Google Coral TPU (Real-time object identification).Semantic Layer: Ollama + NVIDIA GTX 1060 6GB (Batch narrative description).Presentation Layer: Home Assistant via MQTT (Auto-discovery).
+Aegis Analyst: Project Bootstrap Guide1. Project OverviewThe Aegis Analyst is a specialized middleware designed to bridge the gap between deterministic object detection (Frigate NVR) and probabilistic semantic understanding (Large Multimodal Models).It operates as a resilient batch process that:Ingests security events from Frigate NVR.Analyzes event snapshots using a local Vision-Language Model (VLM) running on constrained hardware (NVIDIA GTX 1060 6GB).Synthesizes narrative reports and statistics.Publishes intelligence to Home Assistant for user consumption.2. Architecture & Hardware Constraints2.1 The "Edge Intelligence" StackDetection Layer: Frigate NVR + Google Coral TPU (Real-time object identification).Semantic Layer: Ollama + NVIDIA GTX 1060 6GB (Batch narrative description).Presentation Layer: Home Assistant via MQTT (Auto-discovery).
 2.2 Hardware Reality (GTX 1060 6GB)
 This project is strictly optimized for a 6GB VRAM buffer.
 Primary Vision Model: LLaVA v1.5 7B (Quantized Q4_K_M takes ~4.8GB).
@@ -45,7 +45,7 @@ ollama:
 
 mqtt:
   broker: "192.168.1.50"
-  topic_prefix: "nvr_agent"
+  topic_prefix: "aegis_analyst"
 
 home_assistant:
   url: "http://192.168.1.50:8123"
@@ -60,7 +60,7 @@ system:
   frames_per_event: 1
 
 5. Usage
-The agent publishes data via MQTT. Home Assistant will automatically discover a new device "NVR AI Agent" with a sensor `sensor.nvr_ai_digest`.
+The agent publishes data via MQTT. Home Assistant will automatically discover a new device "Aegis Analyst" with a sensor `sensor.aegis_analyst_daily_report`.
 
 Dashboard Card (Lovelace)
 Use the Markdown Card to visualize the rich text report.
@@ -69,12 +69,12 @@ YAML
 type: vertical-stack
 cards:
   - type: entity
-    entity: sensor.nvr_ai_digest
+    entity: sensor.aegis_analyst_daily_report
     name: AI Scan Status
   - type: markdown
     title: Daily Security Narrative
     content: >
-      {{ state_attr('sensor.nvr_ai_digest', 'daily_report') }}
+      {{ state_attr('sensor.aegis_analyst_daily_report', 'content') }}
 
 7. Future Roadmap: MCP Integration
 This project is architected to evolve into a Model Context Protocol (MCP) server.

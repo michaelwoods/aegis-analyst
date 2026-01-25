@@ -3,7 +3,7 @@ import unittest
 
 import yaml
 
-from nvr_agent.config import AppConfig, load_config
+from aegis_analyst.config import AppConfig, load_config
 
 
 class TestConfig(unittest.TestCase):

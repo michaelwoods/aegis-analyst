@@ -31,7 +31,7 @@ lint:
 
 type-check:
 	@echo "Running Type Checker (MyPy)..."
-	$(PYTHON) -m mypy nvr_agent/ agent.py
+	$(PYTHON) -m mypy aegis_analyst/ agent.py
 
 clean:
 	rm -rf .venv

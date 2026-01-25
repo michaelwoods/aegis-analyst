@@ -3,8 +3,8 @@ from typing import Optional, Union
 
 import requests
 
-from nvr_agent.config import FrigateConfig
-from nvr_agent.models import FrigateEvent
+from aegis_analyst.config import FrigateConfig
+from aegis_analyst.models import FrigateEvent
 
 logger = logging.getLogger(__name__)
 

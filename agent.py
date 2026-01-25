@@ -2,13 +2,13 @@ import logging
 import time
 from datetime import datetime, timedelta
 
-from nvr_agent.analyst import SecurityAnalyst
-from nvr_agent.config import load_config
-from nvr_agent.frigate_client import FrigateClient
-from nvr_agent.ha_client import HomeAssistantClient
-from nvr_agent.inference_engine import InferenceEngine
-from nvr_agent.models import EnrichedEvent
-from nvr_agent.publisher import MqttPublisher
+from aegis_analyst.analyst import SecurityAnalyst
+from aegis_analyst.config import load_config
+from aegis_analyst.frigate_client import FrigateClient
+from aegis_analyst.ha_client import HomeAssistantClient
+from aegis_analyst.inference_engine import InferenceEngine
+from aegis_analyst.models import EnrichedEvent
+from aegis_analyst.publisher import MqttPublisher
 
 # Configure Logging
 logging.basicConfig(

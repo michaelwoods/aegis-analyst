@@ -77,10 +77,17 @@ class InferenceEngine:
             "stream": False,
         }
 
+        logger.debug(f"Ollama Request (Vision): model={payload['model']}, prompt='{payload['prompt']}', images_count={len(images_b64)}")
+
         try:
             response = requests.post(self.url, json=payload, timeout=60)
             response.raise_for_status()
-            return response.json().get("response", "No description generated.")
+            res_json = response.json()
+            logger.debug(f"Ollama Response (Vision): {res_json}")
+            
+            description = res_json.get("response", "No description generated.")
+            logger.info(f"Ollama Vision Result:\n  Prompt: {prompt}\n  Response: {description}")
+            return description
         except requests.RequestException as e:
             print(
                 f"Primary model {self.config.vision_model} failed: {e}. Attempting fallback..."
@@ -94,9 +101,15 @@ class InferenceEngine:
             "images": images_b64,
             "stream": False,
         }
+        logger.debug(f"Ollama Request (Fallback Vision): model={payload['model']}, prompt='{payload['prompt']}', images_count={len(images_b64)}")
         try:
             response = requests.post(self.url, json=payload, timeout=60)
             response.raise_for_status()
-            return response.json().get("response", "No description generated.")
+            res_json = response.json()
+            logger.debug(f"Ollama Response (Fallback Vision): {res_json}")
+            
+            description = res_json.get("response", "No description generated.")
+            logger.info(f"Ollama Fallback Vision Result:\n  Prompt: {prompt}\n  Response: {description}")
+            return description
         except requests.RequestException as e:
             return f"Error: Both primary and fallback models failed. {e}"

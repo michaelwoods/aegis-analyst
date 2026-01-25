@@ -100,7 +100,11 @@ class SecurityAnalyst:
             # If everything fits in one chunk, run the direct summary
             events_text = self._format_events_to_text(events)
             try:
-                return self.summary_chain.invoke({"summaries": timeframe_str + events_text}).strip()
+                prompt_input = {"summaries": timeframe_str + events_text}
+                logger.debug(f"Ollama Request (Analyst): {prompt_input}")
+                response = self.summary_chain.invoke(prompt_input).strip()
+                logger.info(f"Ollama Analyst Result:\n  Prompt Context: {timeframe_str}\n  Response: {response}")
+                return response
             except Exception as e:
                 return f"Error generating security report: {e}"
 
@@ -111,9 +115,12 @@ class SecurityAnalyst:
             events_text = self._format_events_to_text(chunk)
             try:
                 logger.info(f"Processing summary chunk {i}/{len(event_chunks)}...")
-                summary = self.chunk_chain.invoke({"events_text": events_text})
+                prompt_input = {"events_text": events_text}
+                logger.debug(f"Ollama Request (Chunk {i}): {prompt_input}")
+                summary = self.chunk_chain.invoke(prompt_input).strip()
+                logger.info(f"Ollama Chunk {i} Result:\n  Response: {summary}")
                 # No "Batch" markers here - we want the reducer to see a seamless stream of summaries
-                chunk_summaries.append(summary.strip())
+                chunk_summaries.append(summary)
             except Exception as e:
                 logger.error(f"Error summarizing chunk {i}: {e}")
 
@@ -121,7 +128,10 @@ class SecurityAnalyst:
         logger.info("Synthesizing final report from chunk summaries...")
         combined_summaries = timeframe_str + "\n\n".join(chunk_summaries)
         try:
-            response = self.summary_chain.invoke({"summaries": combined_summaries})
-            return response.strip()
+            prompt_input = {"summaries": combined_summaries}
+            logger.debug(f"Ollama Request (Reduce): {prompt_input}")
+            response = self.summary_chain.invoke(prompt_input).strip()
+            logger.info(f"Ollama Final Synthesis Result:\n  Response: {response}")
+            return response
         except Exception as e:
             return f"Error synthesizing final security report: {e}"

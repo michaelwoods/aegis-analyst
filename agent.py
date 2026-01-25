@@ -51,6 +51,7 @@ def process_event(i, total_found, event, config, frigate, inference, ha, enriche
 
         main_snapshot = frigate.get_snapshot(event.id)
         if main_snapshot:
+            logger.info(f"Acquired primary snapshot from Frigate for event {event.id}")
             snapshots.append(main_snapshot)
 
         # 2. Multi-frame fetching from recording
@@ -60,6 +61,7 @@ def process_event(i, total_found, event, config, frigate, inference, ha, enriche
 
         if len(snapshots) < target_frames:
             needed = target_frames - len(snapshots)
+            logger.info(f"Attempting to extract {needed} additional frame(s) from recordings for event {event.id}")
             # Calculate timestamps distributed across the event duration
             duration = (end_time_ts - start_time_ts)
             interval = duration / (needed + 1)
@@ -68,16 +70,19 @@ def process_event(i, total_found, event, config, frigate, inference, ha, enriche
                 ts = start_time_ts + (interval * f)
                 frame = frigate.get_frame_from_recording(event.camera, ts)
                 if frame:
+                    logger.info(f"Acquired frame from recording at {ts} for event {event.id}")
                     snapshots.append(frame)
 
         # 3. Last Resort: Try thumbnail
         if not snapshots:
+            logger.info(f"No snapshots or recording frames found for event {event.id}. Trying thumbnail...")
             thumb = frigate.get_thumbnails(event.id)
             if thumb:
+                logger.info(f"Acquired thumbnail for event {event.id}")
                 snapshots.append(thumb)
 
         if snapshots:
-            logger.info(f"Successfully acquired {len(snapshots)} image(s) for {event.id}")
+            logger.info(f"Total images acquired for event {event.id}: {len(snapshots)}")
         else:
             logger.warning(f"Skipping {event.id}: No visual data found.")
             return

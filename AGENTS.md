@@ -47,5 +47,9 @@ The `InferenceEngine` uses a try-except block around the primary model call. If 
 
 ## 4. Future: MCP Integration
 This agent is architected to transition into a **Model Context Protocol (MCP)** server.
-- **Resources:** Frigate snapshots will be exposed as MCP Resources.
-- **Tools:** The Inference Engine will be exposed as an MCP Tool for interactive querying (e.g., "Describe the person in the driveway").
+
+### Transition Strategy
+The core classes in `aegis_analyst/` are decoupled from the main execution loop to facilitate this move:
+- **Resources:** `FrigateClient.get_events` and snapshots can be exposed as MCP Resources.
+- **Tools:** `InferenceEngine.analyze` can be wrapped as an MCP Tool for interactive querying (e.g., "Describe the person in the driveway").
+- **Exposure:** The logic can then be integrated into the `mcp-server-home-assistant` ecosystem or run as a standalone MCP server.

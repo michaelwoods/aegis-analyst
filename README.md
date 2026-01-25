@@ -26,7 +26,29 @@ A resilient, edge-optimized middleware that bridges the gap between **Frigate NV
     *   Docker & Docker Compose.
     *   Frigate NVR (v0.13+).
 
+### 🖥️ Hardware Constraints (Example: GTX 1060 6GB)
+This project is optimized for edge hardware with limited VRAM.
+*   **Primary Vision Model:** `llava:7b` (Quantized Q4_K_M takes ~4.8GB VRAM).
+*   **Fallback Model:** `moondream` (Takes ~1.6GB VRAM).
+*   **Fail-over Pattern:** If the primary model causes an Out-Of-Memory (OOM) error, the system automatically degrades to the fallback model to ensure reporting continuity.
+
 ## ⚙️ Installation & Setup
+... (rest of setup) ...
+
+### 4. Automation (Optional)
+To run the agent on a schedule (e.g., every hour) without Docker, you can use **Cron**:
+
+```bash
+# Example: Run every hour
+0 * * * * /path/to/aegis-analyst/.venv/bin/python /path/to/aegis-analyst/agent.py >> /var/log/aegis_analyst.log 2>&1
+```
+
+## 🛠️ Troubleshooting
+
+*   **`requests.exceptions.ConnectionError`**: Ensure Ollama is running and binding to `0.0.0.0` if the agent is running inside Docker.
+*   **`Ollama error: CUDA out of memory`**: The agent should auto-switch to `moondream`. If it still fails, reduce `batch_limit` in `config.yaml` or ensure no other processes are consuming VRAM.
+*   **Home Assistant shows "Unknown"**: The sensors are only created after the first successful run. Run the agent once manually to initialize the entities.
+
 
 ### 1. Prepare Ollama
 Run these commands on your host machine to pull the required models:

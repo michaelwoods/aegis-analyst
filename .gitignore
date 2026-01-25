@@ -31,3 +31,5 @@ config.yaml
 
 # Logs
 *.log
+tests/integration_test.db
+.mqtt_discovery_cache.json

@@ -21,9 +21,10 @@
 ## Phase 5: Correctness & Automation (Completed)
 - [x] **Automation:** Create a `Makefile` to enforce a standard "Check Loop" (Lint + Type Check + Test).
 - [x] **Robustness:** Replace `print()` with structured `logging`.
-- [ ] **Type Safety:** Introduce Pydantic models for `EnrichedEvent` to replace raw dictionaries.
-- [ ] **Failure Handling:** Harden `HomeAssistantClient` and `SecurityAnalyst` against API outages and invalid responses.
+- [x] **Failure Handling:** Harden `HomeAssistantClient` with retry logic (`tenacity`).
+- [ ] **Type Safety:** Introduce Pydantic models for `EnrichedEvent` to replace raw dictionaries. (Deferred to Phase 6)
 
 ## Phase 6: Refinement & Optimization
 - [ ] **Prompt Tuning:** Refine the `SecurityAnalyst` prompt.
 - [ ] **Performance:** Profile the agent on edge hardware.
+- [ ] **Type Safety:** Strict Pydantic models for internal data flow.

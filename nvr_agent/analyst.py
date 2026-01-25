@@ -1,9 +1,11 @@
-from typing import Any
+import logging
 
 from langchain_core.prompts import PromptTemplate
 from langchain_ollama import OllamaLLM
 
 from nvr_agent.config import OllamaConfig
+
+logger = logging.getLogger(__name__)
 
 
 class SecurityAnalyst:
@@ -11,18 +13,34 @@ class SecurityAnalyst:
         self.config = config
         self.llm = OllamaLLM(base_url=config.url, model=config.text_model)
 
-        self.summary_prompt = PromptTemplate(
+        # 1. Chunk Summary Prompt (The "Map" step)
+        self.chunk_prompt = PromptTemplate(
             input_variables=["events_text"],
             template="""
-            You are a professional Security Analyst for a smart home. 
-            Below is a log of security events detected by cameras today.
+            You are a security assistant. Summarize the following batch of security events concisely.
+            Focus on capturing the key actions and any interesting details.
             
-            EVENT LOG:
+            EVENTS:
             {events_text}
             
             YOUR TASK:
+            Output a concise bulleted list of what happened in this batch.
+            """,
+        )
+
+        # 2. Final Synthesis Prompt (The "Reduce" step)
+        self.summary_prompt = PromptTemplate(
+            input_variables=["summaries"],
+            template="""
+            You are a professional Security Analyst for a smart home. 
+            Below are summaries of security events detected by cameras today across different time periods.
+            
+            EVENT SUMMARIES:
+            {summaries}
+            
+            YOUR TASK:
             1. Provide a concise, narrative summary of the day's activity.
-            2. Extract key statistics (number of people, cars, etc.).
+            2. Extract key statistics (total number of people, cars, etc. mentioned).
             3. Highlight interesting facts or potential security concerns (e.g., "A fox was seen", "The front door was opened right after a person arrived").
             4. Use a professional yet conversational tone.
             5. STRICTLY FORBIDDEN: Do not provide recommendations (e.g., "I recommend setting up alerts"), generic advice (e.g., "monitor the footage"), or ask for further instructions. Just report the facts.
@@ -33,40 +51,69 @@ class SecurityAnalyst:
             - **Key Findings**: (Interesting observations)
             """,
         )
-        self.chain = self.summary_prompt | self.llm
 
-    def _format_events_to_text(self, events: list[dict[str, Any]]) -> str:
-        """
-        Convert list of event dicts into a token-efficient text format.
-        Format: [Time] Camera: Label - Description {Context}
-        """
+        self.chunk_chain = self.chunk_prompt | self.llm
+        self.summary_chain = self.summary_prompt | self.llm
+
+    def _format_events_to_text(self, events: list[dict]) -> str:
+        """Convert list of event dicts into a token-efficient text format."""
         lines = []
         for e in events:
-            # Parse context if available
             context_str = ""
             if e.get("context"):
-                # Simplified context representation
                 active_context = []
                 for entity, history in e["context"].items():
-                    # Just grab the state if it changed
                     if history:
-                        active_context.append(f"{entity.split('.')[-1]}={history[0].get('state')}")
+                        active_context.append(
+                            f"{entity.split('.')[-1]}={history[0].get('state')}"
+                        )
                 if active_context:
                     context_str = f" [Ctx: {', '.join(active_context)}]"
 
-            line = f"- [{e.get('time_str')}] {e.get('event', {}).get('camera')}: {e.get('event', {}).get('label')} - {e.get('description')}{context_str}"
+            line = (
+                f"- [{e.get('time_str')}] {e.get('event', {}).get('camera')}: "
+                f"{e.get('event', {}).get('label')} - {e.get('description')}{context_str}"
+            )
             lines.append(line)
-        
         return "\n".join(lines)
 
-    def generate_report(self, events: list[dict[str, Any]]) -> str:
+    def generate_report(self, events: list[dict]) -> str:
         """
-        Synthesize a final report from a list of enriched events.
+        Synthesize a final report using a Map-Reduce strategy to handle large context.
         """
-        events_text = self._format_events_to_text(events)
+        if not events:
+            return "No events detected to report."
 
+        # Chunk size: 20 events per LLM call (~1000-2000 tokens)
+        chunk_size = 20
+        event_chunks = [
+            events[i : i + chunk_size] for i in range(0, len(events), chunk_size)
+        ]
+
+        if len(event_chunks) == 1:
+            # If everything fits in one chunk, run the direct summary
+            events_text = self._format_events_to_text(events)
+            try:
+                return self.summary_chain.invoke({"summaries": events_text}).strip()
+            except Exception as e:
+                return f"Error generating security report: {e}"
+
+        # Otherwise, process chunks (The Map Step)
+        logger.info(f"Summarizing {len(events)} events in {len(event_chunks)} chunks...")
+        chunk_summaries = []
+        for i, chunk in enumerate(event_chunks, 1):
+            events_text = self._format_events_to_text(chunk)
+            try:
+                summary = self.chunk_chain.invoke({"events_text": events_text})
+                chunk_summaries.append(f"BATCH {i} SUMMARY:\n{summary.strip()}")
+            except Exception as e:
+                logger.error(f"Error summarizing chunk {i}: {e}")
+
+        # The Reduce Step
+        logger.info("Synthesizing final report from chunk summaries...")
+        combined_summaries = "\n\n".join(chunk_summaries)
         try:
-            response = self.chain.invoke({"events_text": events_text})
+            response = self.summary_chain.invoke({"summaries": combined_summaries})
             return response.strip()
         except Exception as e:
-            return f"Error generating security report: {e}"
+            return f"Error synthesizing final security report: {e}"

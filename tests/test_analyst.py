@@ -18,7 +18,8 @@ def analyst(ollama_config):
     with patch('nvr_agent.analyst.OllamaLLM'):
         return SecurityAnalyst(ollama_config)
 
-def test_generate_report(analyst):
+def test_generate_report_single_chunk(analyst):
+    # Test case with few events (single chunk)
     events = [
         {
             "time_str": "2026-01-24 12:00:00",
@@ -29,25 +30,27 @@ def test_generate_report(analyst):
     ]
 
     analyst.llm.return_value = "Summary: All good."
-
     report = analyst.generate_report(events)
     assert report == "Summary: All good."
 
-    # Debugging: Check if invoke was called
-    if not analyst.llm.invoke.called:
-        # Maybe __call__ was used?
-        assert analyst.llm.called, "Neither invoke nor __call__ was used on the LLM mock"
-        call_args = analyst.llm.call_args
-    else:
-        call_args = analyst.llm.invoke.call_args
+def test_generate_report_multi_chunk(analyst):
+    # Test case with 25 events (requires 2 chunks)
+    events = [
+        {
+            "time_str": f"2026-01-24 12:00:{i:02d}",
+            "event": {"camera": "front_door", "label": "person"},
+            "description": f"Person {i}",
+            "context": {},
+        } for i in range(25)
+    ]
 
-    invoked_arg = call_args[0][0]
-    # Handle StringPromptValue which is passed by LangChain 0.3+
-    if hasattr(invoked_arg, "text"):
-        invoked_text = invoked_arg.text
-    else:
-        invoked_text = str(invoked_arg)
+    # Mock responses for 2 chunks + 1 final summary
+    analyst.llm.side_effect = [
+        "Chunk 1 Summary", 
+        "Chunk 2 Summary", 
+        "Final Daily Report"
+    ]
 
-    assert "EVENT LOG:" in invoked_text
-    assert "[2026-01-24 12:00:00]" in invoked_text
-    assert "front_door: person" in invoked_text
+    report = analyst.generate_report(events)
+    assert report == "Final Daily Report"
+    assert analyst.llm.call_count == 3

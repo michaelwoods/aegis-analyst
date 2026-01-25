@@ -1,8 +1,11 @@
 import json
+import logging
 
 import paho.mqtt.client as mqtt
 
 from nvr_agent.config import MqttConfig
+
+logger = logging.getLogger(__name__)
 
 
 class MqttPublisher:
@@ -17,10 +20,10 @@ class MqttPublisher:
         try:
             self.client.connect(config.broker, config.port, 60)
             self.client.loop_start()
-            print(f"Connected to MQTT broker at {config.broker}:{config.port}")
+            logger.info(f"Connected to MQTT broker at {config.broker}:{config.port}")
             self._publish_main_sensors()
         except Exception as e:
-            print(f"Failed to connect to MQTT broker: {e}")
+            logger.error(f"Failed to connect to MQTT broker: {e}")
 
     def _get_device_info(self):
         return {

@@ -1,22 +1,27 @@
-import requests
 import logging
-from typing import List, Dict, Optional, Union
+from typing import Optional, Union
+
+import requests
+
 from nvr_agent.config import FrigateConfig
 from nvr_agent.models import FrigateEvent
 
 logger = logging.getLogger(__name__)
 
+
 class FrigateClient:
     def __init__(self, config: FrigateConfig):
         self.config = config
-        self.base_url = config.url.rstrip('/')
+        self.base_url = config.url.rstrip("/")
 
-    def get_events(self, limit: int = 50, after: Optional[float] = None) -> List[FrigateEvent]:
+    def get_events(
+        self, limit: int = 50, after: Optional[float] = None
+    ) -> list[FrigateEvent]:
         """
         Fetch recent events from Frigate.
         """
         url = f"{self.base_url}/api/events"
-        params: Dict[str, Union[int, float, str]] = {"limit": limit}
+        params: dict[str, Union[int, float, str]] = {"limit": limit}
         if after:
             params["after"] = after
         if self.config.cameras:
@@ -48,7 +53,9 @@ class FrigateClient:
         except requests.RequestException:
             return None
 
-    def get_frame_from_recording(self, camera: str, timestamp: float) -> Optional[bytes]:
+    def get_frame_from_recording(
+        self, camera: str, timestamp: float
+    ) -> Optional[bytes]:
         """
         Extract a frame from a recording at a specific timestamp.
         Uses the snapshot endpoint with a specific timestamp to force generation from recording.
@@ -56,13 +63,15 @@ class FrigateClient:
         # Endpoint: /api/<camera>/snapshot.jpg?timestamp=<timestamp>
         url = f"{self.base_url}/api/{camera}/snapshot.jpg"
         params = {"timestamp": timestamp}
-        
+
         try:
             response = requests.get(url, params=params, timeout=15)
             response.raise_for_status()
             return response.content
         except requests.RequestException as e:
-            logger.error(f"Error extracting frame from recording for {camera} at {timestamp}: {e}")
+            logger.error(
+                f"Error extracting frame from recording for {camera} at {timestamp}: {e}"
+            )
             return None
 
     def get_thumbnails(self, event_id: str) -> Optional[bytes]:

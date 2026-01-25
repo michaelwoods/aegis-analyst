@@ -1,13 +1,16 @@
-from typing import List, Dict, Any
-from langchain_community.llms import Ollama
+from typing import Any
+
 from langchain_core.prompts import PromptTemplate
+from langchain_ollama import OllamaLLM
+
 from nvr_agent.config import OllamaConfig
+
 
 class SecurityAnalyst:
     def __init__(self, config: OllamaConfig):
         self.config = config
-        self.llm = Ollama(base_url=config.url, model=config.text_model)
-        
+        self.llm = OllamaLLM(base_url=config.url, model=config.text_model)
+
         self.summary_prompt = PromptTemplate(
             input_variables=["events_json"],
             template="""
@@ -27,17 +30,18 @@ class SecurityAnalyst:
             - **Summary**: (General overview)
             - **Statistics**: (Bullet points)
             - **Key Findings**: (Interesting observations)
-            """
+            """,
         )
         self.chain = self.summary_prompt | self.llm
 
-    def generate_report(self, events: List[Dict[str, Any]]) -> str:
+    def generate_report(self, events: list[dict[str, Any]]) -> str:
         """
         Synthesize a final report from a list of enriched events.
         """
         import json
+
         events_json = json.dumps(events, indent=2)
-        
+
         try:
             response = self.chain.invoke({"events_json": events_json})
             return response.strip()

@@ -1,7 +1,8 @@
-import threading
-from http.server import HTTPServer, BaseHTTPRequestHandler
 import json
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
 
 class MockServicesHandler(BaseHTTPRequestHandler):
     def do_GET(self):
@@ -11,7 +12,12 @@ class MockServicesHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", "application/json")
             self.end_headers()
             response = [
-                {"id": "evt_1", "label": "person", "camera": "front_door", "start_time": time.time() - 3600}
+                {
+                    "id": "evt_1",
+                    "label": "person",
+                    "camera": "front_door",
+                    "start_time": time.time() - 3600,
+                }
             ]
             self.wfile.write(json.dumps(response).encode())
             return
@@ -30,9 +36,15 @@ class MockServicesHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", "application/json")
             self.end_headers()
             # Return context: Door opened recently
-            response = [[
-                {"entity_id": "binary_sensor.front_door", "state": "on", "last_changed": "2026-01-24T12:00:00+00:00"}
-            ]]
+            response = [
+                [
+                    {
+                        "entity_id": "binary_sensor.front_door",
+                        "state": "on",
+                        "last_changed": "2026-01-24T12:00:00+00:00",
+                    }
+                ]
+            ]
             self.wfile.write(json.dumps(response).encode())
             return
 
@@ -42,20 +54,22 @@ class MockServicesHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         # Ollama: Generate
         if "/api/generate" in self.path:
-            content_len = int(self.headers.get('Content-Length', 0))
+            content_len = int(self.headers.get("Content-Length", 0))
             body = self.rfile.read(content_len)
             data = json.loads(body)
-            
+
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
-            
+
             prompt = data.get("prompt", "")
-            
+
             # Simple mock logic
             if "Describe" in prompt:
                 response_text = "A person in a blue shirt standing near the door."
-            elif "Security Analyst" in prompt: # The system prompt for report generation
+            elif (
+                "Security Analyst" in prompt
+            ):  # The system prompt for report generation
                 response_text = "**Summary**: A person was seen at the front door. The door was opened shortly after."
             else:
                 response_text = "Mock analysis complete."
@@ -66,9 +80,10 @@ class MockServicesHandler(BaseHTTPRequestHandler):
         self.send_response(404)
         self.end_headers()
 
+
 class MockServer:
     def __init__(self, port=8000):
-        self.server = HTTPServer(('0.0.0.0', port), MockServicesHandler)
+        self.server = HTTPServer(("0.0.0.0", port), MockServicesHandler)
         self.thread = threading.Thread(target=self.server.serve_forever)
         self.thread.daemon = True
 
@@ -79,6 +94,7 @@ class MockServer:
     def stop(self):
         self.server.shutdown()
         self.server.server_close()
+
 
 if __name__ == "__main__":
     # For manual testing

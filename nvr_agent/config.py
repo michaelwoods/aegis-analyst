@@ -1,12 +1,15 @@
-from typing import List, Optional
-from pydantic import BaseModel, Field
-import yaml
 import os
+from typing import Optional
+
+import yaml
+from pydantic import BaseModel, Field
+
 
 class FrigateConfig(BaseModel):
     url: str
-    cameras: Optional[List[str]] = None
-    zones: Optional[List[str]] = None
+    cameras: Optional[list[str]] = None
+    zones: Optional[list[str]] = None
+
 
 class OllamaConfig(BaseModel):
     url: str
@@ -14,10 +17,12 @@ class OllamaConfig(BaseModel):
     text_model: str = Field(..., description="LLM for report synthesis (e.g. llama3)")
     fallback_model: str
 
+
 class HomeAssistantConfig(BaseModel):
     url: str
     token: str
-    context_entities: List[str] = Field(default_factory=list)
+    context_entities: list[str] = Field(default_factory=list)
+
 
 class MqttConfig(BaseModel):
     broker: str
@@ -27,10 +32,12 @@ class MqttConfig(BaseModel):
     discovery_prefix: str = "homeassistant"
     topic_prefix: str = "nvr_agent"
 
+
 class SystemConfig(BaseModel):
     max_catchup_hours: int = 48
     batch_limit: int = 50
     frames_per_event: int = 1
+
 
 class AppConfig(BaseModel):
     frigate: FrigateConfig
@@ -39,11 +46,12 @@ class AppConfig(BaseModel):
     home_assistant: HomeAssistantConfig
     system: SystemConfig
 
+
 def load_config(config_path: str = "config.yaml") -> AppConfig:
     if not os.path.exists(config_path):
         raise FileNotFoundError(f"Configuration file not found at {config_path}")
-    
-    with open(config_path, "r") as f:
+
+    with open(config_path) as f:
         raw_config = yaml.safe_load(f)
-    
+
     return AppConfig(**raw_config)

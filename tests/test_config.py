@@ -1,7 +1,10 @@
-import unittest
 import os
+import unittest
+
 import yaml
-from nvr_agent.config import load_config, AppConfig
+
+from nvr_agent.config import AppConfig, load_config
+
 
 class TestConfig(unittest.TestCase):
     def setUp(self):
@@ -10,29 +13,26 @@ class TestConfig(unittest.TestCase):
             "frigate": {
                 "url": "http://test-frigate:5000",
                 "cameras": ["cam1"],
-                "zones": ["zone1"]
+                "zones": ["zone1"],
             },
             "ollama": {
                 "url": "http://test-ollama:11434",
                 "vision_model": "llava:7b",
                 "text_model": "llama3",
-                "fallback_model": "moondream"
+                "fallback_model": "moondream",
             },
             "mqtt": {
                 "broker": "test-broker",
                 "port": 1883,
                 "username": "user",
-                "password": "pass"
+                "password": "pass",
             },
             "home_assistant": {
                 "url": "http://test-ha:8123",
                 "token": "test-token",
-                "context_entities": ["binary_sensor.door"]
+                "context_entities": ["binary_sensor.door"],
             },
-            "system": {
-                "max_catchup_hours": 24,
-                "batch_limit": 10
-            }
+            "system": {"max_catchup_hours": 24, "batch_limit": 10},
         }
         with open(self.test_config_path, "w") as f:
             yaml.dump(self.config_data, f)
@@ -48,5 +48,6 @@ class TestConfig(unittest.TestCase):
         self.assertEqual(config.mqtt.broker, "test-broker")
         self.assertEqual(config.system.batch_limit, 10)
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     unittest.main()

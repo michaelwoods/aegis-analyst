@@ -31,7 +31,7 @@ lint:
 
 type-check:
 	@echo "Running Type Checker (MyPy)..."
-	$(PYTHON) -m mypy nvr_agent/ agent.py --ignore-missing-imports
+	$(PYTHON) -m mypy nvr_agent/ agent.py
 
 clean:
 	rm -rf .venv

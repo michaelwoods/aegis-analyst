@@ -1,46 +1,51 @@
-import requests
 import logging
-from typing import List, Dict, Any
 from datetime import datetime
-from tenacity import retry, stop_after_attempt, wait_fixed, retry_if_exception_type
+from typing import Any
+
+import requests
+from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_fixed
+
 from nvr_agent.config import HomeAssistantConfig
 
 logger = logging.getLogger(__name__)
 
+
 class HomeAssistantClient:
     def __init__(self, config: HomeAssistantConfig):
         self.config = config
-        self.base_url = config.url.rstrip('/')
+        self.base_url = config.url.rstrip("/")
         self.headers = {
             "Authorization": f"Bearer {config.token}",
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
         }
 
     @retry(
         stop=stop_after_attempt(3),
         wait=wait_fixed(2),
         retry=retry_if_exception_type(requests.RequestException),
-        reraise=True
+        reraise=True,
     )
-    def _fetch_history_api(self, url: str, params: Dict) -> Any:
+    def _fetch_history_api(self, url: str, params: dict) -> Any:
         response = requests.get(url, headers=self.headers, params=params, timeout=10)
         response.raise_for_status()
         return response.json()
 
-    def get_history(self, entity_id: str, start_time: datetime, end_time: datetime) -> List[Dict[str, Any]]:
+    def get_history(
+        self, entity_id: str, start_time: datetime, end_time: datetime
+    ) -> list[dict[str, Any]]:
         """
         Fetch history for a specific entity between start_time and end_time.
         """
         start_iso = start_time.isoformat()
         end_iso = end_time.isoformat()
-        
+
         url = f"{self.base_url}/api/history/period/{start_iso}"
         params = {
             "filter_entity_id": entity_id,
             "end_time": end_iso,
-            "minimal_response": ""
+            "minimal_response": "",
         }
-        
+
         try:
             data = self._fetch_history_api(url, params)
             # HA returns a list of lists (one per entity)
@@ -51,7 +56,9 @@ class HomeAssistantClient:
             logger.error(f"Failed to fetch history for {entity_id} after retries: {e}")
             return []
 
-    def get_context(self, start_time: datetime, end_time: datetime) -> Dict[str, List[Dict[str, Any]]]:
+    def get_context(
+        self, start_time: datetime, end_time: datetime
+    ) -> dict[str, list[dict[str, Any]]]:
         """
         Fetch history for all configured context entities.
         """

@@ -1,20 +1,22 @@
 import logging
 from datetime import datetime, timedelta
+
+from nvr_agent.analyst import SecurityAnalyst
 from nvr_agent.config import load_config
 from nvr_agent.frigate_client import FrigateClient
-from nvr_agent.inference_engine import InferenceEngine
-from nvr_agent.publisher import MqttPublisher
 from nvr_agent.ha_client import HomeAssistantClient
-from nvr_agent.analyst import SecurityAnalyst
+from nvr_agent.inference_engine import InferenceEngine
 from nvr_agent.models import EnrichedEvent
+from nvr_agent.publisher import MqttPublisher
 
 # Configure Logging
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-    datefmt='%Y-%m-%d %H:%M:%S'
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
 )
 logger = logging.getLogger(__name__)
+
 
 def run_agent():
     # Load Config
@@ -51,55 +53,62 @@ def run_agent():
         start_time_ts = event.start_time
         # Use end_time if available, otherwise assume 30s duration
         end_time_ts = event.end_time if event.end_time else start_time_ts + 30
-        
+
         start_dt = datetime.fromtimestamp(start_time_ts)
         end_dt = datetime.fromtimestamp(end_time_ts)
-        time_str = start_dt.strftime('%Y-%m-%d %H:%M:%S')
+        time_str = start_dt.strftime("%Y-%m-%d %H:%M:%S")
 
-        logger.debug(f"Processing event {event.id} ({event.label} on {event.camera})...")
-        
+        logger.debug(
+            f"Processing event {event.id} ({event.label} on {event.camera})..."
+        )
+
         # Get Snapshots (Multi-frame support)
         snapshots = []
-        
+
         # 1. Try dedicated snapshot
         main_snapshot = frigate.get_snapshot(event.id)
-        
+
         # 2. Fallback: Extract from video recording if snapshot fails
         if not main_snapshot:
-            logger.info(f"Snapshot missing for {event.id}, attempting extraction from video...")
-            main_snapshot = frigate.get_frame_from_recording(event.camera, event.start_time)
-            
+            logger.info(
+                f"Snapshot missing for {event.id}, attempting extraction from video..."
+            )
+            main_snapshot = frigate.get_frame_from_recording(
+                event.camera, event.start_time
+            )
+
         # 3. Last Resort: Try thumbnail
         if not main_snapshot:
-            logger.info(f"Recording frame missing for {event.id}, attempting thumbnail fallback...")
+            logger.info(
+                f"Recording frame missing for {event.id}, attempting thumbnail fallback..."
+            )
             main_snapshot = frigate.get_thumbnails(event.id)
 
         if main_snapshot:
             snapshots.append(main_snapshot)
-        
+
         if not snapshots:
-            logger.warning(f"Skipping {event.id}: No visual data found (checked snapshot, recording, and thumbnail).")
+            logger.warning(
+                f"Skipping {event.id}: No visual data found (checked snapshot, recording, and thumbnail)."
+            )
             continue
 
         # Perception (Vision)
         prompt = f"Describe this {event.label} detected on {event.camera} camera. Focus on security relevant details like clothing, activity, or vehicle type."
         description = inference.analyze(snapshots, prompt)
-        
+
         # Investigation (HA Context)
         # We look slightly before and after the event for context
         context_start = start_dt - timedelta(seconds=10)
         context_end = end_dt + timedelta(seconds=10)
         ha_context = ha.get_context(context_start, context_end)
-        
+
         # Store enriched result using Pydantic Model
         enriched_event = EnrichedEvent(
-            event=event,
-            description=description,
-            context=ha_context,
-            time_str=time_str
+            event=event, description=description, context=ha_context, time_str=time_str
         )
         enriched_events.append(enriched_event)
-        
+
         # Update simple stats for MQTT state
         stats[event.label] = stats.get(event.label, 0) + 1
 
@@ -116,10 +125,11 @@ def run_agent():
             "total_events_scanned": len(enriched_events),
             "statistics": stats,
             "daily_report": report,
-            "last_updated": datetime.now().isoformat()
-        }
+            "last_updated": datetime.now().isoformat(),
+        },
     )
     logger.info("Done.")
+
 
 if __name__ == "__main__":
     run_agent()

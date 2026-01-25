@@ -60,39 +60,56 @@ def run_iteration(config, frigate, inference, ha, analyst, publisher):
             # Get Snapshots (Multi-frame support)
             # We attempt to retrieve visual evidence in order of quality/reliability:
             # 1. Dedicated Event Snapshot (Best quality, if enabled in Frigate)
-            # 2. Recording Frame (High quality, extracted from 24/7 video at event timestamp)
-            # 3. Thumbnail (Low quality/resolution, guaranteed to exist for events)
+            # 2. Recording Frames (High quality, extracted from 24/7 video)
+            # 3. Thumbnail (Low quality/resolution, fallback)
             snapshots = []
 
-            # 1. Try dedicated snapshot
+            # 1. Try dedicated snapshot (Primary Evidence)
             if not event.has_snapshot:
                 logger.info(f"Event {event.id} metadata indicates no snapshot saved.")
 
             main_snapshot = frigate.get_snapshot(event.id)
-
-            # 2. Fallback: Extract from video recording if snapshot fails
-            if not main_snapshot:
-                # Brief sleep to allow Frigate to finish writing if event is very recent
-                time.sleep(1)
-                logger.info(
-                    f"Snapshot missing for {event.id}, attempting extraction from video..."
-                )
-                main_snapshot = frigate.get_frame_from_recording(
-                    event.camera, event.start_time
-                )
-
-            # 3. Last Resort: Try thumbnail
-            if not main_snapshot:
-                logger.info(
-                    f"Recording frame missing for {event.id}, attempting thumbnail fallback..."
-                )
-                main_snapshot = frigate.get_thumbnails(event.id)
-
             if main_snapshot:
                 snapshots.append(main_snapshot)
+
+            # 2. Multi-frame fetching from recording
+            # If the user requested more than 1 frame, or if snapshot failed
+            target_frames = config.system.frames_per_event
+
+            # If we have no snapshots yet, we need at least 1 from the recording
+            if not snapshots and target_frames < 1:
+                target_frames = 1
+
+            if len(snapshots) < target_frames:
+                needed = target_frames - len(snapshots)
                 logger.info(
-                    f"Successfully acquired image for {event.id} "
-                    f"(Size: {len(main_snapshot)} bytes)"
+                    f"Attempting to extract {needed} additional frame(s) from video for {event.id}..."
+                )
+
+                # Calculate timestamps distributed across the event duration
+                duration = (
+                    event.end_time or (event.start_time + 30)
+                ) - event.start_time
+                interval = duration / (needed + 1)
+
+                for f in range(1, needed + 1):
+                    ts = event.start_time + (interval * f)
+                    frame = frigate.get_frame_from_recording(event.camera, ts)
+                    if frame:
+                        snapshots.append(frame)
+
+            # 3. Last Resort: Try thumbnail if we STILL have nothing
+            if not snapshots:
+                logger.info(
+                    f"No snapshots or recording frames found for {event.id}, attempting thumbnail fallback..."
+                )
+                thumb = frigate.get_thumbnails(event.id)
+                if thumb:
+                    snapshots.append(thumb)
+
+            if snapshots:
+                logger.info(
+                    f"Successfully acquired {len(snapshots)} image(s) for {event.id}"
                 )
 
             if not snapshots:

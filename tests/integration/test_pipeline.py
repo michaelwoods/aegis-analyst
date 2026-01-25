@@ -70,7 +70,7 @@ def integration_config():
             token="test",
             context_entities=["binary_sensor.front_door"],
         ),
-        system=SystemConfig(max_catchup_hours=1, batch_limit=1),
+        system=SystemConfig(max_catchup_hours=1, batch_limit=1, frames_per_event=3),
     )
 
 

@@ -11,6 +11,7 @@ class TestAgent(unittest.TestCase):
         mock_config = MagicMock()
         mock_config.system.max_catchup_hours = 24
         mock_config.system.batch_limit = 10
+        mock_config.system.frames_per_event = 1
 
         # Setup Component Mocks
         mock_frigate = MagicMock()

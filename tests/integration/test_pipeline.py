@@ -1,4 +1,5 @@
 import json
+import os
 from unittest.mock import patch
 
 import pytest
@@ -12,6 +13,7 @@ from aegis_analyst.config import (
     OllamaConfig,
     SystemConfig,
 )
+from aegis_analyst.persistence import PersistenceManager
 from tests.integration.mock_server import MockServer
 
 # --- MQTT Mock (In-Memory for Integration Test) ---
@@ -92,9 +94,16 @@ def test_end_to_end_pipeline(mock_infrastructure, integration_config):
     """
 
     # We patch the MQTT Client to capture output, and load_config to inject our test config
+    db_path = "tests/integration_test.db"
+    if os.path.exists(db_path):
+        os.remove(db_path)
+    
+    real_persistence = PersistenceManager(db_path)
+
     with (
         patch("aegis_analyst.publisher.mqtt.Client") as MockMqttClass,
         patch("agent.load_config", return_value=integration_config),
+        patch("agent.PersistenceManager", return_value=real_persistence),
     ):
         # Setup the mock MQTT instance
         mock_mqtt_instance = MockMqttClient()
@@ -111,6 +120,9 @@ def test_end_to_end_pipeline(mock_infrastructure, integration_config):
         # VERIFY OUTPUT
         messages = mock_mqtt_instance.published_messages
         assert len(messages) > 0, "Agent did not publish any MQTT messages"
+        
+        # Verify event was persisted
+        assert real_persistence.is_event_processed("evt_1")
 
         # Find the report attributes payload
         report_msg = next((m for m in messages if m["topic"].endswith("/daily_security_report/attributes")), None)

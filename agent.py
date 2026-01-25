@@ -10,6 +10,7 @@ from aegis_analyst.frigate_client import FrigateClient
 from aegis_analyst.ha_client import HomeAssistantClient
 from aegis_analyst.inference_engine import InferenceEngine
 from aegis_analyst.models import EnrichedEvent
+from aegis_analyst.persistence import PersistenceManager
 from aegis_analyst.publisher import MqttPublisher
 
 # Configure Logging
@@ -21,8 +22,12 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-def process_event(i, total_found, event, config, frigate, inference, ha, enriched_events, global_stats, camera_stats, lock):
+def process_event(i, total_found, event, config, frigate, inference, ha, persistence, enriched_events, global_stats, camera_stats, lock):
     """Worker function to process a single event."""
+    if persistence.is_event_processed(event.id):
+        logger.info(f"Skipping already processed event {event.id}")
+        return
+
     start_time_ts = event.start_time
     # Use end_time if available, otherwise assume 30s duration
     end_time_ts = event.end_time if event.end_time else start_time_ts + 30
@@ -111,6 +116,15 @@ def process_event(i, total_found, event, config, frigate, inference, ha, enriche
         )
         enriched_events.append(enriched_event)
         
+        # Record as processed
+        persistence.mark_event_processed(
+            event_id=event.id,
+            camera=event.camera,
+            label=event.label,
+            timestamp=event.start_time,
+            description=description
+        )
+
         # Update Global Stats
         global_stats[event.label] = global_stats.get(event.label, 0) + 1
         
@@ -121,7 +135,7 @@ def process_event(i, total_found, event, config, frigate, inference, ha, enriche
         cam_map[event.label] = cam_map.get(event.label, 0) + 1
 
 
-def run_iteration(config, frigate, inference, ha, analyst, publisher):
+def run_iteration(config, frigate, inference, ha, analyst, persistence, publisher):
     # Calculate time window
     now = datetime.now()
     cutoff_time = now - timedelta(hours=config.system.max_catchup_hours)
@@ -149,7 +163,7 @@ def run_iteration(config, frigate, inference, ha, analyst, publisher):
         for i, event in enumerate(events, 1):
             executor.submit(
                 process_event, i, total_found, event, config, 
-                frigate, inference, ha, enriched_events, global_stats, camera_stats, lock
+                frigate, inference, ha, persistence, enriched_events, global_stats, camera_stats, lock
             )
 
     # Reporting (Synthesis)
@@ -183,11 +197,12 @@ def run_agent():
 
     # Initialize Components
     try:
+        persistence = PersistenceManager()
         frigate = FrigateClient(config.frigate)
         inference = InferenceEngine(config.ollama)
         ha = HomeAssistantClient(config.home_assistant)
         analyst = SecurityAnalyst(config.ollama)
-        publisher = MqttPublisher(config.mqtt)
+        publisher = MqttPublisher(config.mqtt, persistence)
     except Exception as e:
         logger.error(f"Failed to initialize components: {e}")
         return
@@ -198,7 +213,7 @@ def run_agent():
 
     while True:
         try:
-            run_iteration(config, frigate, inference, ha, analyst, publisher)
+            run_iteration(config, frigate, inference, ha, analyst, persistence, publisher)
         except Exception as e:
             logger.error(f"Error during iteration: {e}")
 

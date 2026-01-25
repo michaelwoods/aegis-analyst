@@ -15,6 +15,8 @@ class TestAgent(unittest.TestCase):
         mock_frigate = MagicMock()
         mock_inference = MagicMock()
         mock_ha = MagicMock()
+        mock_persistence = MagicMock()
+        mock_persistence.is_event_processed.return_value = False
         enriched_events = []
         global_stats = {}
         camera_stats = {}
@@ -27,12 +29,36 @@ class TestAgent(unittest.TestCase):
         mock_inference.analyze.return_value = "desc"
         mock_ha.get_context.return_value = {"ctx": []}
 
-        process_event(1, 1, event, mock_config, mock_frigate, mock_inference, mock_ha, enriched_events, global_stats, camera_stats, lock)
+        process_event(1, 1, event, mock_config, mock_frigate, mock_inference, mock_ha, mock_persistence, enriched_events, global_stats, camera_stats, lock)
 
         self.assertEqual(len(enriched_events), 1)
         self.assertEqual(global_stats["person"], 1)
         self.assertEqual(camera_stats["front_door"]["person"], 1)
         self.assertEqual(enriched_events[0].description, "desc")
+        mock_persistence.mark_event_processed.assert_called_once()
+
+    def test_process_event_skips_processed(self):
+        # Setup mocks
+        mock_config = MagicMock()
+        mock_frigate = MagicMock()
+        mock_inference = MagicMock()
+        mock_ha = MagicMock()
+        mock_persistence = MagicMock()
+        mock_persistence.is_event_processed.return_value = True
+        enriched_events = []
+        global_stats = {}
+        camera_stats = {}
+        lock = threading.Lock()
+
+        event = FrigateEvent(
+            id="evt1", label="person", camera="cam", start_time=1600000000.0,
+            has_snapshot=True
+        )
+
+        process_event(1, 1, event, mock_config, mock_frigate, mock_inference, mock_ha, mock_persistence, enriched_events, global_stats, camera_stats, lock)
+
+        self.assertEqual(len(enriched_events), 0)
+        mock_inference.analyze.assert_not_called()
 
     def test_process_event_with_existing_description(self):
         # Setup mocks
@@ -40,6 +66,8 @@ class TestAgent(unittest.TestCase):
         mock_frigate = MagicMock()
         mock_inference = MagicMock()
         mock_ha = MagicMock()
+        mock_persistence = MagicMock()
+        mock_persistence.is_event_processed.return_value = False
         enriched_events = []
         global_stats = {}
         camera_stats = {}
@@ -52,12 +80,13 @@ class TestAgent(unittest.TestCase):
         )
         mock_ha.get_context.return_value = {}
 
-        process_event(1, 1, event, mock_config, mock_frigate, mock_inference, mock_ha, enriched_events, global_stats, camera_stats, lock)
+        process_event(1, 1, event, mock_config, mock_frigate, mock_inference, mock_ha, mock_persistence, enriched_events, global_stats, camera_stats, lock)
 
         self.assertEqual(len(enriched_events), 1)
         self.assertEqual(enriched_events[0].description, "A known person")
         mock_inference.analyze.assert_not_called()
         mock_frigate.get_snapshot.assert_not_called()
+        mock_persistence.mark_event_processed.assert_called_once()
 
     def test_run_iteration(self):
         # Setup Config Mock
@@ -72,6 +101,8 @@ class TestAgent(unittest.TestCase):
         mock_inference = MagicMock()
         mock_ha = MagicMock()
         mock_analyst = MagicMock()
+        mock_persistence = MagicMock()
+        mock_persistence.is_event_processed.return_value = False
         mock_publisher = MagicMock()
 
         # Setup Frigate Mock Data
@@ -103,6 +134,7 @@ class TestAgent(unittest.TestCase):
             mock_inference,
             mock_ha,
             mock_analyst,
+            mock_persistence,
             mock_publisher,
         )
 
@@ -128,6 +160,7 @@ class TestAgent(unittest.TestCase):
         self.assertEqual(kwargs["total_events"], 1)
 
     @patch("agent.load_config")
+    @patch("agent.PersistenceManager")
     @patch("agent.FrigateClient")
     @patch("agent.InferenceEngine")
     @patch("agent.HomeAssistantClient")
@@ -142,6 +175,7 @@ class TestAgent(unittest.TestCase):
         MockHA,
         MockEngine,
         MockFrigate,
+        MockPersistence,
         mock_load_config,
     ):
         # Setup mocks
@@ -156,6 +190,7 @@ class TestAgent(unittest.TestCase):
             pass
 
         # Verify components initialized
+        MockPersistence.assert_called_once()
         MockFrigate.assert_called_once()
         MockPublisher.assert_called_once()
         mock_sleep.assert_called_once()

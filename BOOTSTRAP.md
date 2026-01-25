@@ -11,9 +11,10 @@ Software
 Python: 3.11+
 MQTT Broker: Mosquitto or similar (Integrated with Home Assistant).
 Frigate NVR: v0.13+ (Accessible via HTTP).
-Ollama: v0.1.30+ (Running on the host with GPU access).
+Ollama: v0.1.30+ (Running on the host or separate container with GPU access).
 Home Assistant: With MQTT Discovery enabled.
-4. Installation & SetupStep 1: Clone and EnvironmentBashgit clone https://github.com/your-username/frigate-video-agent.git
+
+4. Installation & Setup
 cd frigate-video-agent
 python3 -m venv venv
 source venv/bin/activate

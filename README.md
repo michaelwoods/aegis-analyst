@@ -18,13 +18,12 @@ The stack consists of three main layers:
 
 ## 📋 Prerequisites
 
-*   **Hardware:**
+*   **Inference Backend (Ollama):**
     *   NVIDIA GPU (Recommended: 6GB+ VRAM).
-    *   Drivers: NVIDIA Container Toolkit configured for Docker.
-*   **Software:**
+    *   Ollama (v0.1.30+) running on host or in a separate container with GPU access.
+*   **Agent Service:**
     *   Docker & Docker Compose.
     *   Frigate NVR (v0.13+).
-    *   Ollama (v0.1.30+).
 
 ## ⚙️ Installation & Setup
 
@@ -57,12 +56,10 @@ Edit `config.yaml` to match your network environment:
 *   **MQTT Broker:** e.g., `192.168.1.50` (Ensure MQTT integration is enabled in Home Assistant).
 
 ### 3. Deploy via Docker
-Start the agent container.
-
-> **Note:** Ensure you have uncommented the GPU deployment section in `docker-compose.yml` if running on a GPU host.
+Start the agent container using the production profile:
 
 ```bash
-docker compose up -d
+docker compose --profile prod up -d
 ```
 
 ## 📊 Home Assistant Dashboard

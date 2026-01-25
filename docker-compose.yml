@@ -4,14 +4,6 @@ services:
     build: .
     environment:
       - PYTHONUNBUFFERED=1
-    # Uncomment deploy section below for GPU support in production
-    # deploy:
-    #   resources:
-    #     reservations:
-    #       devices:
-    #         - driver: nvidia
-    #           count: 1
-    #           capabilities: [gpu]
 
   # --- Development Profile ---
   # Run with: docker compose --profile dev up

@@ -26,8 +26,8 @@
 
 ## Phase 6: Refinement & Optimization
 - [ ] **Prompt Tuning:** Refine the `SecurityAnalyst` prompt.
-    - [ ] **Seamless Reports:** Ensure the final output hides any mention of "Batch" or "Chunk" processing.
-    - [ ] **Context Enrichment:** Include the specific timeframe and camera location as explicit inputs to the reporting context.
+    - [x] **Seamless Reports:** Ensure the final output hides any mention of "Batch" or "Chunk" processing.
+    - [x] **Context Enrichment:** Include the specific timeframe and camera location as explicit inputs to the reporting context.
 - [ ] **Performance:** Profile the agent on edge hardware.
 - [x] **Frigate GenAI support:** Skip local VLM if Frigate already provided a description.
 

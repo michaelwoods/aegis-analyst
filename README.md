@@ -11,10 +11,11 @@ A resilient, edge-optimized middleware that bridges the gap between **Frigate NV
 
 ## 🛠️ Architecture
 
-The stack consists of three main layers:
-1.  **Detection:** [Frigate NVR](https://frigate.video/) identifies objects (Person, Car, Dog) in real-time.
-2.  **Analysis:** The **VAA** (this project) ingests events, retrieves snapshots, and queries [Ollama](https://ollama.com/) for a semantic description.
-3.  **Presentation:** Results are published to [Home Assistant](https://www.home-assistant.io/) for visualization.
+1.  **Perception:** [Frigate NVR](https://frigate.video/) detects objects. The agent retrieves visual evidence using a **robust fallback strategy** (Snapshot -> Video Frame -> Thumbnail) and validates the image format (supports JPEG, PNG, WebP).
+2.  **Analysis:** A Vision LLM (e.g., LLaVA) describes the scene.
+3.  **Investigation:** The agent queries Home Assistant's History API to correlate visual events with sensor data (e.g., "Person detected" + "Door opened").
+4.  **Reporting:** A Text LLM (e.g., Llama 3) synthesizes a dense, narrative Daily Report.
+5.  **Presentation:** Results are published via **MQTT** as granular sensors for easy graphing and dashboarding.
 
 ## 📋 Prerequisites
 
@@ -52,8 +53,13 @@ cp config.example.yaml config.yaml
 
 Edit `config.yaml` to match your network environment:
 *   **Frigate URL:** e.g., `http://192.168.1.50:5000`
-*   **Ollama URL:** e.g., `http://host.docker.internal:11434` (if running in Docker)
+*   **Ollama:**
+    *   `vision_model`: e.g., `llava:7b` (for image analysis)
+    *   `text_model`: e.g., `llama3` (for report generation)
+    *   `fallback_model`: e.g., `moondream` (for edge devices)
 *   **MQTT Broker:** e.g., `192.168.1.50` (Ensure MQTT integration is enabled in Home Assistant).
+*   **Home Assistant:**
+    *   `context_entities`: List of sensors (e.g., `binary_sensor.front_door`) to query for historical context.
 
 ### 3. Deploy via Docker
 Start the agent container using the production profile:
@@ -63,31 +69,29 @@ docker compose --profile prod up -d
 ```
 
 ## 📊 Home Assistant Dashboard
-The agent uses **MQTT Discovery** to automatically create the device and entities in Home Assistant. Look for "NVR AI Agent" in your Devices list.
+The agent uses **MQTT Discovery** to automatically create devices and entities.
 
-The main sensor is `sensor.nvr_ai_digest`. You can visualize events using a **Markdown Card** in Lovelace:
+### Key Sensors
+*   `sensor.nvr_agent_status`: Current operational state (e.g., "Processed 50 events").
+*   `sensor.nvr_agent_daily_report`: Contains the full narrative summary in its `content` attribute.
+*   `sensor.nvr_agent_stat_[label]`: Individual count sensors for each object type (e.g., `sensor.nvr_agent_stat_person`).
+
+### Lovelace Card Example
+Visualize the report using a **Markdown Card**:
 
 ```yaml
 type: vertical-stack
 cards:
-  - type: entity
-    entity: sensor.nvr_ai_digest
-    name: AI Scan Status
+  - type: entities
+    entities:
+      - entity: sensor.nvr_agent_status
+        name: Status
+      - entity: sensor.nvr_agent_stat_person
+        name: People Detected
   - type: markdown
-    title: Security Events (Last 24h)
+    title: Daily Security Briefing
     content: >
-      ## 📝 Event Log
-      {% set events = state_attr('sensor.nvr_ai_digest', 'events') %}
-      {% if events %}
-        {% for event in events %}
-        **{{ event.time }}** • *{{ event.camera|replace('_', ' ')|title }}*
-        > {{ event.description }}
-        
-        ---
-        {% endfor %}
-      {% else %}
-        No significant events detected.
-      {% endif %}
+      {{ state_attr('sensor.nvr_agent_daily_report', 'content') }}
 ```
 
 ## 🧑‍💻 Development

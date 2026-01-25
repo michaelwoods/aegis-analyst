@@ -10,19 +10,19 @@ The VAA follows a **Deterministic-to-Probabilistic Pipeline**. It bridges the ga
 
 - **`FrigateClient` (The Observer):** 
   - Responsibility: Acts as the data ingestor. 
-  - Pattern: Polls for state changes (events) within a specific temporal window.
+  - Pattern: **Robust Retrieval**. Polls for events and attempts to retrieve the best possible image evidence using a prioritized fallback chain (Snapshot -> Recording Frame -> Thumbnail).
 - **`InferenceEngine` (The Reasoner):**
   - Responsibility: Interprets visual data into natural language.
-  - Pattern: **Fail-over Inference**. It prioritizes high-fidelity reasoning using the configured `vision_model` (e.g., `llava:7b`) but automatically downgrades to a more efficient `fallback_model` (e.g., `moondream`) when hardware constraints are reached. It also supports multi-frame input for complex events.
+  - Pattern: **Fail-over Inference**. Automatically downgrades to a more efficient model (`fallback_model`) if the primary model fails. Performs strict validation on image bytes (magic checks) to prevent upstream LLM crashes.
 - **`HomeAssistantClient` (The Investigator):**
   - Responsibility: Fetches temporal context from Home Assistant's History API.
-  - Pattern: Correlates Frigate events with sensor state changes (doors, locks) within the same time window.
+  - Pattern: **Resilient Querying**. Uses exponential backoff retries to handle API outages gracefully.
 - **`SecurityAnalyst` (The Aggregator):**
   - Responsibility: Synthesizes a daily narrative report using LangChain.
-  - Pattern: Uses a text-based LLM (e.g., `llama3`) to reason over the combined visual descriptions and Home Assistant context.
+  - Pattern: **Token Optimization**. Converts raw event data into a dense text format to maximize the context window of local LLMs.
 - **`MqttPublisher` (The Reporter):**
   - Responsibility: Translates internal intelligence into user-facing entities via MQTT.
-  - Pattern: **Home Assistant Discovery** automatically creates devices and sensors.
+  - Pattern: **Granular Discovery**. Automatically creates individual sensors for statistics (`stat_person`) and a dedicated entity for the markdown report.
 
 ## 2. Decision Logic
 

@@ -1,6 +1,7 @@
 import pytest
 from unittest.mock import Mock, patch
 from datetime import datetime
+import requests
 from nvr_agent.ha_client import HomeAssistantClient
 from nvr_agent.config import HomeAssistantConfig
 
@@ -52,3 +53,34 @@ def test_get_context(ha_client, requests_mock):
     assert "binary_sensor.front_door" in context
     assert "lock.front_door" in context
     assert context["binary_sensor.front_door"][0]["state"] == "mock_state"
+
+def test_get_history_retry_logic(ha_client):
+    start = datetime(2026, 1, 24, 12, 0, 0)
+    end = datetime(2026, 1, 24, 12, 1, 0)
+    entity_id = "binary_sensor.front_door"
+
+    # We patch requests.get to simulate failures
+    with patch('requests.get') as mock_get:
+        # Side effect: 2 failures, then 1 success
+        mock_response = Mock()
+        mock_response.json.return_value = [[{"state": "on"}]]
+        mock_response.raise_for_status.return_value = None
+        
+        mock_get.side_effect = [
+            requests.RequestException("Fail 1"),
+            requests.RequestException("Fail 2"),
+            mock_response
+        ]
+        
+        # To speed up test, we can patch time.sleep or wait config, 
+        # but tenacity wait_fixed is hard to patch without changing the decorator.
+        # Alternatively, we rely on the fact that 2s is short enough for a test, 
+        # or we accept it slows down the suite by 4s.
+        # Ideally, we'd configure retry wait time in the class init to make it testable.
+        
+        # For now, let's just verify it recovers.
+        history = ha_client.get_history(entity_id, start, end)
+        
+        assert len(history) == 1
+        assert history[0]["state"] == "on"
+        assert mock_get.call_count == 3

@@ -1,7 +1,11 @@
 import requests
-from typing import List, Dict, Any, Optional
+import logging
+from typing import List, Dict, Any
 from datetime import datetime
+from tenacity import retry, stop_after_attempt, wait_fixed, retry_if_exception_type
 from nvr_agent.config import HomeAssistantConfig
+
+logger = logging.getLogger(__name__)
 
 class HomeAssistantClient:
     def __init__(self, config: HomeAssistantConfig):
@@ -11,6 +15,17 @@ class HomeAssistantClient:
             "Authorization": f"Bearer {config.token}",
             "Content-Type": "application/json"
         }
+
+    @retry(
+        stop=stop_after_attempt(3),
+        wait=wait_fixed(2),
+        retry=retry_if_exception_type(requests.RequestException),
+        reraise=True
+    )
+    def _fetch_history_api(self, url: str, params: Dict) -> Any:
+        response = requests.get(url, headers=self.headers, params=params, timeout=10)
+        response.raise_for_status()
+        return response.json()
 
     def get_history(self, entity_id: str, start_time: datetime, end_time: datetime) -> List[Dict[str, Any]]:
         """
@@ -27,15 +42,13 @@ class HomeAssistantClient:
         }
         
         try:
-            response = requests.get(url, headers=self.headers, params=params, timeout=10)
-            response.raise_for_status()
-            data = response.json()
+            data = self._fetch_history_api(url, params)
             # HA returns a list of lists (one per entity)
             if data and isinstance(data, list) and len(data) > 0:
                 return data[0]
             return []
-        except requests.RequestException as e:
-            print(f"Error fetching history from Home Assistant for {entity_id}: {e}")
+        except Exception as e:
+            logger.error(f"Failed to fetch history for {entity_id} after retries: {e}")
             return []
 
     def get_context(self, start_time: datetime, end_time: datetime) -> Dict[str, List[Dict[str, Any]]]:

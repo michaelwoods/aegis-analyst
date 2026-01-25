@@ -48,8 +48,9 @@ def run_agent():
 
     enriched_events = []
     stats = {}
+    total_found = len(events)
 
-    for event in events:
+    for i, event in enumerate(events, 1):
         start_time_ts = event.start_time
         # Use end_time if available, otherwise assume 30s duration
         end_time_ts = event.end_time if event.end_time else start_time_ts + 30
@@ -58,8 +59,9 @@ def run_agent():
         end_dt = datetime.fromtimestamp(end_time_ts)
         time_str = start_dt.strftime("%Y-%m-%d %H:%M:%S")
 
-        logger.debug(
-            f"Processing event {event.id} ({event.label} on {event.camera})..."
+        logger.info(
+            f"[{i}/{total_found}] Processing event {event.id} "
+            f"({event.label} on {event.camera})..."
         )
 
         # Get Snapshots (Multi-frame support)
@@ -90,6 +92,10 @@ def run_agent():
 
         if main_snapshot:
             snapshots.append(main_snapshot)
+            logger.info(
+                f"Successfully acquired image for {event.id} "
+                f"(Size: {len(main_snapshot)} bytes)"
+            )
 
         if not snapshots:
             logger.warning(

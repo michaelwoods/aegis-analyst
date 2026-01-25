@@ -9,7 +9,7 @@ WORKDIR /app
 # Install system dependencies if needed (e.g. curl for healthchecks)
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    apt-get update && apt-get install -y curl \
+    apt-get update && apt-get install -y curl make \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .

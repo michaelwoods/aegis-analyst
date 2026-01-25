@@ -71,24 +71,31 @@ class MqttPublisher:
             icon="mdi:script-text",
         )
 
-    def _publish_stat_sensor(self, label: str):
+    def _publish_stat_sensor(self, label: str, camera: str | None = None):
         """
         Dynamically publish discovery for a statistic (e.g. person count).
         
         This allows Home Assistant to automatically create a sensor for every new object type
         detected by the agent without manual configuration.
         """
-        if label in self._discovered_keys:
+        if camera:
+            object_id = f"{camera}_{label}_count"
+            name = f"{camera.replace('_', ' ').capitalize()} {label.capitalize()} Count"
+        else:
+            object_id = f"{label}_count"
+            name = f"{label.capitalize()} Count"
+
+        if object_id in self._discovered_keys:
             return
         
         self._publish_discovery_payload(
             component="sensor",
-            object_id=f"{label}_count",
-            name=f"{label.capitalize()} Count",
+            object_id=object_id,
+            name=name,
             icon="mdi:counter",
             state_class="measurement", # Allows long-term statistics graphing in HA
         )
-        self._discovered_keys.add(label)
+        self._discovered_keys.add(object_id)
         self._save_cache()
 
     def _publish_discovery_payload(self, component: str, object_id: str, name: str, icon: str, state_class: str | None = None):
@@ -118,39 +125,52 @@ class MqttPublisher:
         logger.info(f"Clearing discovery payload for {object_id} (Topic: {topic})")
         self.client.publish(topic, "", retain=True)
 
-    def cleanup_orphaned_stats(self, current_labels: set[str]):
+    def cleanup_orphaned_stats(self, current_ids: set[str]):
         """
-        Identify and remove sensors for labels that are no longer being tracked.
+        Identify and remove sensors for labels/cameras that are no longer being tracked.
         """
-        orphaned = self._discovered_keys - current_labels
+        # We only cleanup dynamically created stat sensors
+        static_ids = {"status", "daily_security_report"}
+        
+        dynamic_keys = self._discovered_keys - static_ids
+        orphaned = dynamic_keys - current_ids
+        
         if not orphaned:
             return
 
         logger.info(f"Cleaning up {len(orphaned)} orphaned MQTT entities: {orphaned}")
-        for label in orphaned:
-            self._clear_discovery_payload("sensor", f"{label}_count")
-            self._discovered_keys.remove(label)
+        for object_id in orphaned:
+            self._clear_discovery_payload("sensor", object_id)
+            self._discovered_keys.remove(object_id)
         
         self._save_cache()
 
-    def publish_run(self, report: str, stats: dict[str, int], total_events: int):
+    def publish_run(self, report: str, global_stats: dict[str, int], camera_stats: dict[str, dict[str, int]], total_events: int):
         """
         Publish the results of a run to multiple entities.
         """
         # Mark as Available
         self.client.publish(f"{self.config.topic_prefix}/status", "online", retain=True)
 
-        # Cleanup orphaned entities BEFORE publishing new ones
-        self.cleanup_orphaned_stats(set(stats.keys()))
+        # 1. Prepare set of current valid IDs for cleanup
+        current_ids = set()
+        for label in global_stats.keys():
+            current_ids.add(f"{label}_count")
+        for camera, labels in camera_stats.items():
+            for label in labels.keys():
+                current_ids.add(f"{camera}_{label}_count")
 
-        # 1. Update Status
+        # 2. Cleanup orphaned entities BEFORE publishing new ones
+        self.cleanup_orphaned_stats(current_ids)
+
+        # 3. Update Status
         self.client.publish(
             f"{self.config.topic_prefix}/status/state", 
             f"Processed {total_events} events", 
             retain=True
         )
 
-        # 2. Update Report
+        # 4. Update Report
         self.client.publish(
             f"{self.config.topic_prefix}/daily_security_report/state", 
             "Available", 
@@ -162,14 +182,24 @@ class MqttPublisher:
             retain=True
         )
 
-        # 3. Update Statistics
-        for label, count in stats.items():
+        # 5. Update Global Statistics
+        for label, count in global_stats.items():
             self._publish_stat_sensor(label)
             self.client.publish(
                 f"{self.config.topic_prefix}/{label}_count/state", 
                 str(count), 
                 retain=True
             )
+            
+        # 6. Update Camera Statistics
+        for camera, labels in camera_stats.items():
+            for label, count in labels.items():
+                self._publish_stat_sensor(label, camera=camera)
+                self.client.publish(
+                    f"{self.config.topic_prefix}/{camera}_{label}_count/state", 
+                    str(count), 
+                    retain=True
+                )
 
     def disconnect(self):
         self.client.publish(f"{self.config.topic_prefix}/status", "offline", retain=True)

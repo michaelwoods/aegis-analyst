@@ -16,20 +16,22 @@ class TestAgent(unittest.TestCase):
         mock_inference = MagicMock()
         mock_ha = MagicMock()
         enriched_events = []
-        stats = {}
+        global_stats = {}
+        camera_stats = {}
         lock = threading.Lock()
 
         event = FrigateEvent(
-            id="evt1", label="person", camera="cam", start_time=1600000000.0, has_snapshot=True
+            id="evt1", label="person", camera="front_door", start_time=1600000000.0, has_snapshot=True
         )
         mock_frigate.get_snapshot.return_value = b'\xff\xd8JFIF'
         mock_inference.analyze.return_value = "desc"
         mock_ha.get_context.return_value = {"ctx": []}
 
-        process_event(1, 1, event, mock_config, mock_frigate, mock_inference, mock_ha, enriched_events, stats, lock)
+        process_event(1, 1, event, mock_config, mock_frigate, mock_inference, mock_ha, enriched_events, global_stats, camera_stats, lock)
 
         self.assertEqual(len(enriched_events), 1)
-        self.assertEqual(stats["person"], 1)
+        self.assertEqual(global_stats["person"], 1)
+        self.assertEqual(camera_stats["front_door"]["person"], 1)
         self.assertEqual(enriched_events[0].description, "desc")
 
     def test_process_event_with_existing_description(self):
@@ -39,7 +41,8 @@ class TestAgent(unittest.TestCase):
         mock_inference = MagicMock()
         mock_ha = MagicMock()
         enriched_events = []
-        stats = {}
+        global_stats = {}
+        camera_stats = {}
         lock = threading.Lock()
 
         # Event with sub_label (used as description)
@@ -49,7 +52,7 @@ class TestAgent(unittest.TestCase):
         )
         mock_ha.get_context.return_value = {}
 
-        process_event(1, 1, event, mock_config, mock_frigate, mock_inference, mock_ha, enriched_events, stats, lock)
+        process_event(1, 1, event, mock_config, mock_frigate, mock_inference, mock_ha, enriched_events, global_stats, camera_stats, lock)
 
         self.assertEqual(len(enriched_events), 1)
         self.assertEqual(enriched_events[0].description, "A known person")
@@ -120,7 +123,8 @@ class TestAgent(unittest.TestCase):
 
         args, kwargs = mock_publisher.publish_run.call_args
         self.assertEqual(kwargs["report"], "Daily Report Summary")
-        self.assertEqual(kwargs["stats"]["person"], 1)
+        self.assertEqual(kwargs["global_stats"]["person"], 1)
+        self.assertEqual(kwargs["camera_stats"]["front_door"]["person"], 1)
         self.assertEqual(kwargs["total_events"], 1)
 
     @patch("agent.load_config")

@@ -21,7 +21,7 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-def process_event(i, total_found, event, config, frigate, inference, ha, enriched_events, stats, lock):
+def process_event(i, total_found, event, config, frigate, inference, ha, enriched_events, global_stats, camera_stats, lock):
     """Worker function to process a single event."""
     start_time_ts = event.start_time
     # Use end_time if available, otherwise assume 30s duration
@@ -110,7 +110,15 @@ def process_event(i, total_found, event, config, frigate, inference, ha, enriche
             event=event, description=description, context=ha_context, time_str=time_str
         )
         enriched_events.append(enriched_event)
-        stats[event.label] = stats.get(event.label, 0) + 1
+        
+        # Update Global Stats
+        global_stats[event.label] = global_stats.get(event.label, 0) + 1
+        
+        # Update Camera Stats
+        if event.camera not in camera_stats:
+            camera_stats[event.camera] = {}
+        cam_map = camera_stats[event.camera]
+        cam_map[event.label] = cam_map.get(event.label, 0) + 1
 
 
 def run_iteration(config, frigate, inference, ha, analyst, publisher):
@@ -128,7 +136,8 @@ def run_iteration(config, frigate, inference, ha, analyst, publisher):
         return
 
     enriched_events = []
-    stats = {}
+    global_stats = {}
+    camera_stats = {}
     total_found = len(events)
     lock = threading.Lock()
 
@@ -140,7 +149,7 @@ def run_iteration(config, frigate, inference, ha, analyst, publisher):
         for i, event in enumerate(events, 1):
             executor.submit(
                 process_event, i, total_found, event, config, 
-                frigate, inference, ha, enriched_events, stats, lock
+                frigate, inference, ha, enriched_events, global_stats, camera_stats, lock
             )
 
     # Reporting (Synthesis)
@@ -150,12 +159,17 @@ def run_iteration(config, frigate, inference, ha, analyst, publisher):
         [e.model_dump() for e in enriched_events],
         start_time=cutoff_time,
         end_time=now,
-        stats=stats
+        stats=global_stats
     )
 
     # Publish to MQTT
     logger.info("Publishing to Home Assistant via MQTT...")
-    publisher.publish_run(report=report, stats=stats, total_events=len(enriched_events))
+    publisher.publish_run(
+        report=report, 
+        global_stats=global_stats, 
+        camera_stats=camera_stats,
+        total_events=len(enriched_events)
+    )
     logger.info("Done.")
 
 

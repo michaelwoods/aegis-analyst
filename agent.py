@@ -141,7 +141,8 @@ def run_iteration(config, frigate, inference, ha, analyst, publisher):
     report = analyst.generate_report(
         [e.model_dump() for e in enriched_events],
         start_time=cutoff_time,
-        end_time=now
+        end_time=now,
+        stats=stats
     )
 
     # Publish to MQTT

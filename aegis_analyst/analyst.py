@@ -31,24 +31,28 @@ class SecurityAnalyst:
 
         # 2. Final Synthesis Prompt (The "Reduce" step)
         self.summary_prompt = PromptTemplate(
-            input_variables=["summaries"],
+            input_variables=["summaries", "stats_text"],
             template="""
             You are a professional Security Analyst for a smart home. 
             Below are summaries of security events detected by cameras today across different time periods.
             
+            RAW STATISTICS:
+            {stats_text}
+
             EVENT SUMMARIES:
             {summaries}
             
             YOUR TASK:
             1. Provide a concise, narrative summary of the day's activity.
-            2. Extract key statistics (total number of people, cars, etc. mentioned).
+            2. Incorporate the raw statistics provided into a clear section.
             3. Highlight interesting facts or potential security concerns (e.g., "A fox was seen", "The front door was opened right after a person arrived").
             4. Use a professional yet conversational tone.
             5. STRICTLY FORBIDDEN: Do not provide recommendations (e.g., "I recommend setting up alerts"), generic advice (e.g., "monitor the footage"), or ask for further instructions. Just report the facts.
+            6. DO NOT add any notes, apologies, or meta-commentary about the data quality or your inability to find specific details. If information is missing, simply omit that specific bullet point or state "Not observed" without explanation.
             
             FORMAT:
             - **Summary**: (General overview)
-            - **Statistics**: (Bullet points)
+            - **Statistics**: (Bullet points based on raw statistics)
             - **Key Findings**: (Interesting observations)
             """,
         )
@@ -78,12 +82,23 @@ class SecurityAnalyst:
             lines.append(line)
         return "\n".join(lines)
 
-    def generate_report(self, events: list[dict], start_time: datetime | None = None, end_time: datetime | None = None) -> str:
+    def generate_report(
+        self, 
+        events: list[dict], 
+        start_time: datetime | None = None, 
+        end_time: datetime | None = None,
+        stats: dict[str, int] | None = None
+    ) -> str:
         """
         Synthesize a final report using a Map-Reduce strategy to handle large context.
         """
         if not events:
             return "No events detected to report."
+
+        # Format stats for the prompt
+        stats_text = "No specific statistics provided."
+        if stats:
+            stats_text = "\n".join([f"- {label}: {count}" for label, count in stats.items()])
 
         # Include timeframe context if provided
         timeframe_str = ""
@@ -100,7 +115,10 @@ class SecurityAnalyst:
             # If everything fits in one chunk, run the direct summary
             events_text = self._format_events_to_text(events)
             try:
-                prompt_input = {"summaries": timeframe_str + events_text}
+                prompt_input = {
+                    "summaries": timeframe_str + events_text,
+                    "stats_text": stats_text
+                }
                 logger.debug(f"Ollama Request (Analyst): {prompt_input}")
                 response = self.summary_chain.invoke(prompt_input).strip()
                 logger.info(f"Ollama Analyst Result:\n  Prompt Context: {timeframe_str}\n  Response: {response}")
@@ -128,7 +146,10 @@ class SecurityAnalyst:
         logger.info("Synthesizing final report from chunk summaries...")
         combined_summaries = timeframe_str + "\n\n".join(chunk_summaries)
         try:
-            prompt_input = {"summaries": combined_summaries}
+            prompt_input = {
+                "summaries": combined_summaries,
+                "stats_text": stats_text
+            }
             logger.debug(f"Ollama Request (Reduce): {prompt_input}")
             response = self.summary_chain.invoke(prompt_input).strip()
             logger.info(f"Ollama Final Synthesis Result:\n  Response: {response}")

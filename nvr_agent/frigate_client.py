@@ -58,9 +58,14 @@ class FrigateClient:
     ) -> Optional[bytes]:
         """
         Extract a frame from a recording at a specific timestamp.
-        Uses the snapshot endpoint with a specific timestamp to force generation from recording.
+
+        This method is used as a fallback when 'Event Snapshots' are disabled in Frigate.
+        It queries the snapshot endpoint with a 'timestamp' parameter, which forces
+        Frigate to extract a frame from the 24/7 recording at that exact time.
         """
         # Endpoint: /api/<camera>/snapshot.jpg?timestamp=<timestamp>
+        # Note: This endpoint works even if event snapshots are disabled, as long as
+        # recordings exist for that time.
         url = f"{self.base_url}/api/{camera}/snapshot.jpg"
         params = {"timestamp": timestamp}
 
@@ -84,5 +89,5 @@ class FrigateClient:
             response.raise_for_status()
             return response.content
         except requests.RequestException as e:
-            print(f"Error fetching thumbnail for event {event_id}: {e}")
+            logger.error(f"Error fetching thumbnail for event {event_id}: {e}")
             return None

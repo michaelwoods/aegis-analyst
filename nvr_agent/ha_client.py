@@ -20,9 +20,9 @@ class HomeAssistantClient:
         }
 
     @retry(
-        stop=stop_after_attempt(3),
-        wait=wait_fixed(2),
-        retry=retry_if_exception_type(requests.RequestException),
+        stop=stop_after_attempt(3), # Stop after 3 failures to prevent infinite loops
+        wait=wait_fixed(2),         # Wait 2 seconds between retries to be polite to the API
+        retry=retry_if_exception_type(requests.RequestException), # Only retry on network errors
         reraise=True,
     )
     def _fetch_history_api(self, url: str, params: dict) -> Any:

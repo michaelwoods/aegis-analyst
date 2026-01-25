@@ -1,8 +1,11 @@
 import base64
+import logging
 
 import requests
 
 from nvr_agent.config import OllamaConfig
+
+logger = logging.getLogger(__name__)
 
 
 class InferenceEngine:
@@ -18,11 +21,24 @@ class InferenceEngine:
         for s in snapshots:
             if not s:
                 continue
-            # Simple magic byte check for JPEG (FF D8) or PNG (89 50 4E 47)
-            if len(s) > 4 and (s.startswith(b"\xff\xd8") or s.startswith(b"\x89PNG")):
+            # Validate image format using magic bytes to prevent Ollama crashes (SIGSEGV).
+            # We accept:
+            # - JPEG: Starts with b'\xff\xd8'
+            # - PNG:  Starts with b'\x89PNG'
+            # - WebP: Starts with b'RIFF' (Frigate thumbnails are often WebP)
+            if len(s) > 4 and (
+                s.startswith(b'\xff\xd8') 
+                or s.startswith(b'\x89PNG') 
+                or s.startswith(b'RIFF')
+            ):
                 valid_snapshots.append(s)
             else:
-                print(f"Warning: Skipping invalid image data (len={len(s)} bytes)")
+                # Log the first 20 bytes to help debug new formats or error messages (e.g. HTML/JSON)
+                # returned by the upstream server instead of an image.
+                logger.warning(
+                    f"Skipping invalid image data (len={len(s)} bytes). "
+                    f"Header: {s[:20]!r}"
+                )
 
         if not valid_snapshots:
             return "No valid snapshots provided."

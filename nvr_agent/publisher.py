@@ -50,7 +50,12 @@ class MqttPublisher:
         )
 
     def _publish_stat_sensor(self, label: str):
-        """Dynamically publish discovery for a statistic (e.g. person count)."""
+        """
+        Dynamically publish discovery for a statistic (e.g. person count).
+        
+        This allows Home Assistant to automatically create a sensor for every new object type
+        detected by the agent without manual configuration.
+        """
         if label in self._discovered_keys:
             return
         
@@ -59,7 +64,7 @@ class MqttPublisher:
             object_id=f"stat_{label}",
             name=f"{label.capitalize()} Count",
             icon="mdi:counter",
-            state_class="measurement",
+            state_class="measurement", # Allows long-term statistics graphing in HA
         )
         self._discovered_keys.add(label)
 

@@ -63,6 +63,10 @@ def run_agent():
         )
 
         # Get Snapshots (Multi-frame support)
+        # We attempt to retrieve visual evidence in order of quality/reliability:
+        # 1. Dedicated Event Snapshot (Best quality, if enabled in Frigate)
+        # 2. Recording Frame (High quality, extracted from 24/7 video at event timestamp)
+        # 3. Thumbnail (Low quality/resolution, guaranteed to exist for events)
         snapshots = []
 
         # 1. Try dedicated snapshot
@@ -120,9 +124,7 @@ def run_agent():
     # Publish to MQTT
     logger.info("Publishing to Home Assistant via MQTT...")
     publisher.publish_run(
-        report=report,
-        stats=stats,
-        total_events=len(enriched_events)
+        report=report, stats=stats, total_events=len(enriched_events)
     )
     logger.info("Done.")
 

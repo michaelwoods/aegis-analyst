@@ -18,9 +18,9 @@
 - [x] Unit Tests (`tests/`) mocking HA, LangChain, and Frigate.
 - [x] Integration Test (`tests/integration/`) simulating full pipeline.
 
-## Phase 5: Correctness & Automation (Current Priority)
-- [ ] **Automation:** Create a `Makefile` to enforce a standard "Check Loop" (Lint + Type Check + Test).
-- [ ] **Robustness:** Replace `print()` with structured `logging`.
+## Phase 5: Correctness & Automation (Completed)
+- [x] **Automation:** Create a `Makefile` to enforce a standard "Check Loop" (Lint + Type Check + Test).
+- [x] **Robustness:** Replace `print()` with structured `logging`.
 - [ ] **Type Safety:** Introduce Pydantic models for `EnrichedEvent` to replace raw dictionaries.
 - [ ] **Failure Handling:** Harden `HomeAssistantClient` and `SecurityAnalyst` against API outages and invalid responses.
 

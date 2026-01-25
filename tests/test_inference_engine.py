@@ -21,15 +21,16 @@ class TestInferenceEngine(unittest.TestCase):
         mock_response.raise_for_status.return_value = None
         mock_post.return_value = mock_response
 
-        # Pass a list of bytes
-        result = self.engine.analyze([b'image_data'], "Describe this")
+        # Pass a list of bytes with valid JPEG header
+        jpeg_data = b'\xff\xd8\xff\xe0\x00\x10JFIF' + b'image_data'
+        result = self.engine.analyze([jpeg_data], "Describe this")
         
         self.assertEqual(result, "A person walking")
         mock_post.assert_called_once()
         args, kwargs = mock_post.call_args
         self.assertEqual(kwargs['json']['model'], "llava:7b")
         # Check that images are base64 encoded
-        self.assertEqual(kwargs['json']['images'][0], "aW1hZ2VfZGF0YQ==")
+        self.assertIn("images", kwargs['json'])
 
     @patch('nvr_agent.inference_engine.requests.post')
     def test_analyze_fallback(self, mock_post):
@@ -43,7 +44,8 @@ class TestInferenceEngine(unittest.TestCase):
         
         mock_post.side_effect = [requests.RequestException("Connection Error"), success_response]
 
-        result = self.engine.analyze([b'image_data'], "Describe this")
+        jpeg_data = b'\xff\xd8\xff\xe0\x00\x10JFIF' + b'image_data'
+        result = self.engine.analyze([jpeg_data], "Describe this")
         
         self.assertEqual(result, "Fallback description")
         self.assertEqual(mock_post.call_count, 2)

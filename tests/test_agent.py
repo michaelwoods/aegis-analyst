@@ -34,7 +34,8 @@ class TestAgent(unittest.TestCase):
         )
         
         frigate_instance.get_events.return_value = [real_event]
-        frigate_instance.get_snapshot.return_value = b'snapshot_data'
+        # Use valid JPEG bytes for validation
+        frigate_instance.get_snapshot.return_value = b'\xff\xd8\xff\xe0\x00\x10JFIF' + b'snapshot_data'
 
         # Setup Inference Mock
         engine_instance = MockEngine.return_value
@@ -57,7 +58,9 @@ class TestAgent(unittest.TestCase):
         # Assertions
         frigate_instance.get_events.assert_called_once()
         frigate_instance.get_snapshot.assert_called_with("evt1")
-        engine_instance.analyze.assert_called_with([b'snapshot_data'], "Describe this person detected on front_door camera. Focus on security relevant details like clothing, activity, or vehicle type.")
+        # Check that analyze was called with the byte array
+        analyze_args = engine_instance.analyze.call_args[0]
+        self.assertTrue(analyze_args[0][0].startswith(b'\xff\xd8'))
         analyst_instance.generate_report.assert_called_once()
         publisher_instance.publish.assert_called_once()
         

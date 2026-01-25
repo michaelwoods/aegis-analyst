@@ -1,6 +1,6 @@
 import base64
 import requests
-from typing import List, Optional
+from typing import List
 from nvr_agent.config import OllamaConfig
 
 class InferenceEngine:
@@ -12,10 +12,20 @@ class InferenceEngine:
         """
         Analyze one or more snapshots using Ollama vision model.
         """
-        if not snapshots:
-            return "No snapshots provided."
+        valid_snapshots = []
+        for s in snapshots:
+            if not s:
+                continue
+            # Simple magic byte check for JPEG (FF D8) or PNG (89 50 4E 47)
+            if len(s) > 4 and (s.startswith(b'\xff\xd8') or s.startswith(b'\x89PNG')):
+                valid_snapshots.append(s)
+            else:
+                print(f"Warning: Skipping invalid image data (len={len(s)} bytes)")
 
-        images_b64 = [base64.b64encode(s).decode('utf-8') for s in snapshots]
+        if not valid_snapshots:
+            return "No valid snapshots provided."
+
+        images_b64 = [base64.b64encode(s).decode('utf-8') for s in valid_snapshots]
         
         payload = {
             "model": self.config.vision_model,

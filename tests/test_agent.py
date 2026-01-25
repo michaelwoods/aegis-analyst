@@ -73,13 +73,12 @@ class TestAgent(unittest.TestCase):
         analyze_args = engine_instance.analyze.call_args[0]
         self.assertTrue(analyze_args[0][0].startswith(b"\xff\xd8"))
         analyst_instance.generate_report.assert_called_once()
-        publisher_instance.publish.assert_called_once()
-
-        args, kwargs = publisher_instance.publish.call_args
-        self.assertEqual(kwargs["state"], "Processed 1 events")
-        self.assertEqual(kwargs["attributes"]["total_events_scanned"], 1)
-        self.assertEqual(kwargs["attributes"]["statistics"]["person"], 1)
-        self.assertEqual(kwargs["attributes"]["daily_report"], "Daily Report Summary")
+        publisher_instance.publish_run.assert_called_once()
+        
+        args, kwargs = publisher_instance.publish_run.call_args
+        self.assertEqual(kwargs['report'], "Daily Report Summary")
+        self.assertEqual(kwargs['stats']['person'], 1)
+        self.assertEqual(kwargs['total_events'], 1)
 
 
 if __name__ == "__main__":

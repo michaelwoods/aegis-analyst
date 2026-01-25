@@ -119,14 +119,10 @@ def run_agent():
 
     # Publish to MQTT
     logger.info("Publishing to Home Assistant via MQTT...")
-    publisher.publish(
-        state=f"Processed {len(enriched_events)} events",
-        attributes={
-            "total_events_scanned": len(enriched_events),
-            "statistics": stats,
-            "daily_report": report,
-            "last_updated": datetime.now().isoformat(),
-        },
+    publisher.publish_run(
+        report=report,
+        stats=stats,
+        total_events=len(enriched_events)
     )
     logger.info("Done.")
 

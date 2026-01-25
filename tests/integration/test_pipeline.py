@@ -102,23 +102,17 @@ def test_end_to_end_pipeline(mock_infrastructure, integration_config):
         messages = mock_mqtt_instance.published_messages
         assert len(messages) > 0, "Agent did not publish any MQTT messages"
 
-        # Find the main attributes payload
-        attr_msg = next(
-            (m for m in messages if m["topic"].endswith("/digest/attributes")), None
-        )
-        assert attr_msg is not None
+        # Find the report attributes payload
+        report_msg = next((m for m in messages if m["topic"].endswith("/daily_report/attributes")), None)
+        assert report_msg is not None
+        
+        report_data = json.loads(report_msg["payload"])
+        assert "Door opened" in report_data["content"] or "Summary" in report_data["content"]
 
-        data = json.loads(attr_msg["payload"])
-
-        # Check Core Pipeline Results
-        assert data["total_events_scanned"] == 1
-        assert "person" in data["statistics"]
-
-        # Check Reasoning/Analyst Output
-        # Our mock server returns specific text when it sees the Analyst prompt
-        assert (
-            "Door opened" in data["daily_report"] or "Summary" in data["daily_report"]
-        )
-
+        # Find statistics payload
+        stat_msg = next((m for m in messages if m["topic"].endswith("/stat_person/state")), None)
+        assert stat_msg is not None
+        assert stat_msg["payload"] == "1"
+        
         print("\n--- Integration Test Success! ---")
-        print(f"Report Generated: {data['daily_report']}")
+        print(f"Report Generated: {report_data['content']}")

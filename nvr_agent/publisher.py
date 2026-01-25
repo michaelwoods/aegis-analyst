@@ -1,5 +1,4 @@
 import json
-from typing import Any
 
 import paho.mqtt.client as mqtt
 
@@ -10,6 +9,7 @@ class MqttPublisher:
     def __init__(self, config: MqttConfig):
         self.config = config
         self.client = mqtt.Client()
+        self._discovered_keys: set[str] = set()
 
         if config.username and config.password:
             self.client.username_pw_set(config.username, config.password)
@@ -18,29 +18,9 @@ class MqttPublisher:
             self.client.connect(config.broker, config.port, 60)
             self.client.loop_start()
             print(f"Connected to MQTT broker at {config.broker}:{config.port}")
-            self._publish_discovery()
+            self._publish_main_sensors()
         except Exception as e:
             print(f"Failed to connect to MQTT broker: {e}")
-
-    def _publish_discovery(self):
-        """
-        Publishes Home Assistant MQTT Discovery payloads.
-        """
-        base_topic = f"{self.config.discovery_prefix}/sensor/nvr_agent"
-
-        # Main Digest Sensor
-        digest_config = {
-            "name": "NVR AI Digest",
-            "state_topic": f"{self.config.topic_prefix}/digest/state",
-            "json_attributes_topic": f"{self.config.topic_prefix}/digest/attributes",
-            "unique_id": "nvr_agent_digest",
-            "icon": "mdi:cctv-off",
-            "device": self._get_device_info(),
-        }
-
-        self.client.publish(
-            f"{base_topic}/digest/config", json.dumps(digest_config), retain=True
-        )
 
     def _get_device_info(self):
         return {
@@ -51,22 +31,95 @@ class MqttPublisher:
             "sw_version": "1.0.0",
         }
 
-    def publish(self, state: str, attributes: dict[str, Any]):
-        """
-        Publish state and attributes to MQTT topics.
-        """
-        # Publish State
-        self.client.publish(
-            f"{self.config.topic_prefix}/digest/state", state, retain=True
+    def _publish_main_sensors(self):
+        """Publish discovery for the static sensors (Status, Report)."""
+        # 1. Main Status Sensor
+        self._publish_discovery_payload(
+            component="sensor",
+            object_id="status",
+            name="Status",
+            icon="mdi:eye-check",
+        )
+        
+        # 2. Daily Report Sensor (Attributes contain the text)
+        self._publish_discovery_payload(
+            component="sensor",
+            object_id="daily_report",
+            name="Daily Security Report",
+            icon="mdi:script-text",
         )
 
-        # Publish Attributes
-        self.client.publish(
-            f"{self.config.topic_prefix}/digest/attributes",
-            json.dumps(attributes),
-            retain=True,
+    def _publish_stat_sensor(self, label: str):
+        """Dynamically publish discovery for a statistic (e.g. person count)."""
+        if label in self._discovered_keys:
+            return
+        
+        self._publish_discovery_payload(
+            component="sensor",
+            object_id=f"stat_{label}",
+            name=f"{label.capitalize()} Count",
+            icon="mdi:counter",
+            state_class="measurement",
         )
+        self._discovered_keys.add(label)
+
+    def _publish_discovery_payload(self, component: str, object_id: str, name: str, icon: str, state_class: str | None = None):
+        """Generic discovery publisher."""
+        topic = f"{self.config.discovery_prefix}/{component}/nvr_agent/{object_id}/config"
+        
+        payload = {
+            "name": name,
+            "state_topic": f"{self.config.topic_prefix}/{object_id}/state",
+            "unique_id": f"nvr_agent_{object_id}",
+            "device": self._get_device_info(),
+            "icon": icon,
+            "availability_topic": f"{self.config.topic_prefix}/status",
+        }
+        
+        if object_id == "daily_report":
+             payload["json_attributes_topic"] = f"{self.config.topic_prefix}/{object_id}/attributes"
+
+        if state_class:
+            payload["state_class"] = state_class
+
+        self.client.publish(topic, json.dumps(payload), retain=True)
+
+    def publish_run(self, report: str, stats: dict[str, int], total_events: int):
+        """
+        Publish the results of a run to multiple entities.
+        """
+        # Mark as Available
+        self.client.publish(f"{self.config.topic_prefix}/status", "online", retain=True)
+
+        # 1. Update Status
+        self.client.publish(
+            f"{self.config.topic_prefix}/status/state", 
+            f"Processed {total_events} events", 
+            retain=True
+        )
+
+        # 2. Update Report
+        self.client.publish(
+            f"{self.config.topic_prefix}/daily_report/state", 
+            "Available", 
+            retain=True
+        )
+        self.client.publish(
+            f"{self.config.topic_prefix}/daily_report/attributes", 
+            json.dumps({"content": report}), 
+            retain=True
+        )
+
+        # 3. Update Statistics
+        for label, count in stats.items():
+            self._publish_stat_sensor(label)
+            self.client.publish(
+                f"{self.config.topic_prefix}/stat_{label}/state", 
+                str(count), 
+                retain=True
+            )
 
     def disconnect(self):
+        self.client.publish(f"{self.config.topic_prefix}/status", "offline", retain=True)
         self.client.loop_stop()
         self.client.disconnect()

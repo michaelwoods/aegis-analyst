@@ -38,7 +38,7 @@ orjson==3.11.5
 ormsgpack==1.12.2
 packaging==25.0
 paho-mqtt==2.1.0
-pillow==11.1.0
+pillow==12.1.0
 pluggy==1.6.0
 propcache==0.4.1
 pydantic==2.12.5

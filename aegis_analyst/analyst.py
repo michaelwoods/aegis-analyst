@@ -104,6 +104,7 @@ class SecurityAnalyst:
         for i, chunk in enumerate(event_chunks, 1):
             events_text = self._format_events_to_text(chunk)
             try:
+                logger.info(f"Processing summary chunk {i}/{len(event_chunks)}...")
                 summary = self.chunk_chain.invoke({"events_text": events_text})
                 chunk_summaries.append(f"BATCH {i} SUMMARY:\n{summary.strip()}")
             except Exception as e:

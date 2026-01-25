@@ -1,0 +1,32 @@
+# Version Control
+.git/
+.gitignore
+
+# Python Environments & Cache
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# VS Code / IDEs
+.vscode/
+.idea/
+
+# Environment Variables (Secrets)
+.env
+
+# Docker
+docker-compose.yml
+Dockerfile
+.dockerignore
+
+# Documentation & Tooling
+Makefile
+AGENTS.md
+BOOTSTRAP.md
+TODO.md
+tests/

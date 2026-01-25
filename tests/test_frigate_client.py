@@ -43,7 +43,6 @@ class TestFrigateClient(unittest.TestCase):
         
         mock_get.assert_called_with(
             "http://mock-frigate:5000/api/events/123/snapshot.jpg",
-            stream=True,
             timeout=10
         )
 

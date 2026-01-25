@@ -14,7 +14,8 @@ class TestConfig(unittest.TestCase):
             },
             "ollama": {
                 "url": "http://test-ollama:11434",
-                "model": "llava:7b",
+                "vision_model": "llava:7b",
+                "text_model": "llama3",
                 "fallback_model": "moondream"
             },
             "mqtt": {
@@ -22,6 +23,11 @@ class TestConfig(unittest.TestCase):
                 "port": 1883,
                 "username": "user",
                 "password": "pass"
+            },
+            "home_assistant": {
+                "url": "http://test-ha:8123",
+                "token": "test-token",
+                "context_entities": ["binary_sensor.door"]
             },
             "system": {
                 "max_catchup_hours": 24,

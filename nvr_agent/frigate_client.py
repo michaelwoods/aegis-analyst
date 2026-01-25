@@ -1,18 +1,22 @@
 import requests
-from typing import List, Dict, Optional
+import logging
+from typing import List, Dict, Optional, Union
 from nvr_agent.config import FrigateConfig
+from nvr_agent.models import FrigateEvent
+
+logger = logging.getLogger(__name__)
 
 class FrigateClient:
     def __init__(self, config: FrigateConfig):
         self.config = config
         self.base_url = config.url.rstrip('/')
 
-    def get_events(self, limit: int = 50, after: Optional[float] = None) -> List[Dict]:
+    def get_events(self, limit: int = 50, after: Optional[float] = None) -> List[FrigateEvent]:
         """
         Fetch recent events from Frigate.
         """
         url = f"{self.base_url}/api/events"
-        params = {"limit": limit}
+        params: Dict[str, Union[int, float, str]] = {"limit": limit}
         if after:
             params["after"] = after
         if self.config.cameras:
@@ -23,10 +27,13 @@ class FrigateClient:
         try:
             response = requests.get(url, params=params, timeout=10)
             response.raise_for_status()
-            return response.json()
+            data = response.json()
+            return [FrigateEvent(**event) for event in data]
         except requests.RequestException as e:
-            # Log error properly in real app
-            print(f"Error fetching events from Frigate: {e}")
+            logger.error(f"Error fetching events from Frigate: {e}")
+            return []
+        except Exception as e:
+            logger.error(f"Error parsing Frigate events: {e}")
             return []
 
     def get_snapshot(self, event_id: str) -> Optional[bytes]:

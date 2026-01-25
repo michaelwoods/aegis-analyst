@@ -6,6 +6,7 @@ from nvr_agent.inference_engine import InferenceEngine
 from nvr_agent.publisher import MqttPublisher
 from nvr_agent.ha_client import HomeAssistantClient
 from nvr_agent.analyst import SecurityAnalyst
+from nvr_agent.models import EnrichedEvent
 
 # Configure Logging
 logging.basicConfig(
@@ -47,30 +48,28 @@ def run_agent():
     stats = {}
 
     for event in events:
-        event_id = event.get("id")
-        label = event.get("label", "unknown")
-        camera = event.get("camera", "unknown")
-        start_time_ts = event.get("start_time", 0)
-        end_time_ts = event.get("end_time", start_time_ts + 30) # Default 30s window
+        start_time_ts = event.start_time
+        # Use end_time if available, otherwise assume 30s duration
+        end_time_ts = event.end_time if event.end_time else start_time_ts + 30
         
         start_dt = datetime.fromtimestamp(start_time_ts)
         end_dt = datetime.fromtimestamp(end_time_ts)
         time_str = start_dt.strftime('%Y-%m-%d %H:%M:%S')
 
-        logger.debug(f"Processing event {event_id} ({label} on {camera})...")
+        logger.debug(f"Processing event {event.id} ({event.label} on {event.camera})...")
         
         # Get Snapshots (Multi-frame support)
         snapshots = []
-        main_snapshot = frigate.get_snapshot(event_id)
+        main_snapshot = frigate.get_snapshot(event.id)
         if main_snapshot:
             snapshots.append(main_snapshot)
         
         if not snapshots:
-            logger.warning(f"Skipping {event_id}: No snapshot.")
+            logger.warning(f"Skipping {event.id}: No snapshot.")
             continue
 
         # Perception (Vision)
-        prompt = f"Describe this {label} detected on {camera} camera. Focus on security relevant details like clothing, activity, or vehicle type."
+        prompt = f"Describe this {event.label} detected on {event.camera} camera. Focus on security relevant details like clothing, activity, or vehicle type."
         description = inference.analyze(snapshots, prompt)
         
         # Investigation (HA Context)
@@ -79,22 +78,22 @@ def run_agent():
         context_end = end_dt + timedelta(seconds=10)
         ha_context = ha.get_context(context_start, context_end)
         
-        # Store enriched result
-        enriched_event = {
-            "time": time_str,
-            "camera": camera,
-            "label": label,
-            "description": description,
-            "ha_context": ha_context
-        }
+        # Store enriched result using Pydantic Model
+        enriched_event = EnrichedEvent(
+            event=event,
+            description=description,
+            context=ha_context,
+            time_str=time_str
+        )
         enriched_events.append(enriched_event)
         
         # Update simple stats for MQTT state
-        stats[label] = stats.get(label, 0) + 1
+        stats[event.label] = stats.get(event.label, 0) + 1
 
     # Reporting (Synthesis)
     logger.info("Generating Daily Security Report...")
-    report = analyst.generate_report(enriched_events)
+    # Analyst expects a list of dicts for the prompt, so we dump the models
+    report = analyst.generate_report([e.model_dump() for e in enriched_events])
 
     # Publish to MQTT
     logger.info("Publishing to Home Assistant via MQTT...")

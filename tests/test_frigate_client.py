@@ -15,14 +15,22 @@ class TestFrigateClient(unittest.TestCase):
     @patch('nvr_agent.frigate_client.requests.get')
     def test_get_events_success(self, mock_get):
         mock_response = Mock()
-        mock_response.json.return_value = [{"id": "123", "camera": "front_door"}]
+        # Return complete dictionary satisfying FrigateEvent model
+        mock_response.json.return_value = [{
+            "id": "123", 
+            "camera": "front_door",
+            "label": "person",
+            "start_time": 1600000000.0,
+            "has_snapshot": True
+        }]
         mock_response.raise_for_status.return_value = None
         mock_get.return_value = mock_response
 
         events = self.client.get_events(limit=10, after=1600000000)
         
         self.assertEqual(len(events), 1)
-        self.assertEqual(events[0]["id"], "123")
+        self.assertEqual(events[0].id, "123")
+        self.assertEqual(events[0].label, "person")
         
         mock_get.assert_called_once()
         args, kwargs = mock_get.call_args

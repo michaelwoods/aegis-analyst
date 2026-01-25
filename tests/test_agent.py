@@ -1,7 +1,8 @@
 import unittest
 from unittest.mock import patch, MagicMock
 from agent import run_agent
-from nvr_agent.config import AppConfig
+
+from nvr_agent.models import FrigateEvent
 
 class TestAgent(unittest.TestCase):
     @patch('agent.load_config')
@@ -23,9 +24,16 @@ class TestAgent(unittest.TestCase):
 
         # Setup Frigate Mock
         frigate_instance = MockFrigate.return_value
-        frigate_instance.get_events.return_value = [
-            {"id": "evt1", "label": "person", "camera": "front_door", "start_time": 1600000000}
-        ]
+        # Use a real FrigateEvent object
+        real_event = FrigateEvent(
+            id="evt1",
+            label="person",
+            camera="front_door",
+            start_time=1600000000.0,
+            has_snapshot=True
+        )
+        
+        frigate_instance.get_events.return_value = [real_event]
         frigate_instance.get_snapshot.return_value = b'snapshot_data'
 
         # Setup Inference Mock

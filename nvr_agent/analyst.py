@@ -25,6 +25,7 @@ class SecurityAnalyst:
             2. Extract key statistics (number of people, cars, etc.).
             3. Highlight interesting facts or potential security concerns (e.g., "A fox was seen", "The front door was opened right after a person arrived").
             4. Use a professional yet conversational tone.
+            5. STRICTLY FORBIDDEN: Do not provide recommendations (e.g., "I recommend setting up alerts"), generic advice (e.g., "monitor the footage"), or ask for further instructions. Just report the facts.
             
             FORMAT:
             - **Summary**: (General overview)

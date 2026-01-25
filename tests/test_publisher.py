@@ -14,13 +14,13 @@ class TestPublisher(unittest.TestCase):
         )
 
     @patch('aegis_analyst.publisher.mqtt.Client')
-    @patch('aegis_analyst.publisher.MqttPublisher._load_cache', return_value=set())
-    @patch('aegis_analyst.publisher.MqttPublisher._save_cache')
-    def test_connect_and_discovery(self, mock_save, mock_load, mock_client_cls):
+    def test_connect_and_discovery(self, mock_client_cls):
         mock_client = Mock()
         mock_client_cls.return_value = mock_client
+        mock_persistence = Mock()
+        mock_persistence.get_discovery_keys.return_value = set()
         
-        MqttPublisher(self.config)
+        MqttPublisher(self.config, mock_persistence)
         
         # Check connection
         mock_client.username_pw_set.assert_called_with("user", "password")
@@ -31,13 +31,13 @@ class TestPublisher(unittest.TestCase):
         mock_client.publish.assert_any_call(status_topic, unittest.mock.ANY, retain=True)
 
     @patch('aegis_analyst.publisher.mqtt.Client')
-    @patch('aegis_analyst.publisher.MqttPublisher._load_cache', return_value=set())
-    @patch('aegis_analyst.publisher.MqttPublisher._save_cache')
-    def test_publish_run(self, mock_save, mock_load, mock_client_cls):
+    def test_publish_run(self, mock_client_cls):
         mock_client = Mock()
         mock_client_cls.return_value = mock_client
+        mock_persistence = Mock()
+        mock_persistence.get_discovery_keys.return_value = set()
         
-        publisher = MqttPublisher(self.config)
+        publisher = MqttPublisher(self.config, mock_persistence)
         
         report = "Report content"
         global_stats = {"person": 5}
@@ -60,16 +60,18 @@ class TestPublisher(unittest.TestCase):
         # Check Discovery for camera person
         cam_person_discovery = "homeassistant/sensor/aegis_analyst/front_door_person_count/config"
         mock_client.publish.assert_any_call(cam_person_discovery, unittest.mock.ANY, retain=True)
+        
+        mock_persistence.add_discovery_key.assert_called()
 
     @patch('aegis_analyst.publisher.mqtt.Client')
-    @patch('aegis_analyst.publisher.MqttPublisher._load_cache', return_value={"dog_count"})
-    @patch('aegis_analyst.publisher.MqttPublisher._save_cache')
-    def test_cleanup_orphaned_stats(self, mock_save, mock_load, mock_client_cls):
+    def test_cleanup_orphaned_stats(self, mock_client_cls):
         mock_client = Mock()
         mock_client_cls.return_value = mock_client
+        mock_persistence = Mock()
+        mock_persistence.get_discovery_keys.return_value = {"dog_count"}
         
-        publisher = MqttPublisher(self.config)
-        # publisher._discovered_keys is {"dog_count"} thanks to mock_load
+        publisher = MqttPublisher(self.config, mock_persistence)
+        # publisher._discovered_keys is {"dog_count"} thanks to mock
         
         # Run with only "person"
         publisher.publish_run("report", {"person": 1}, {}, 1)
@@ -82,10 +84,9 @@ class TestPublisher(unittest.TestCase):
         person_discovery_topic = "homeassistant/sensor/aegis_analyst/person_count/config"
         mock_client.publish.assert_any_call(person_discovery_topic, unittest.mock.ANY, retain=True)
         
-        # Verify cache was saved
-        assert "dog_count" not in publisher._discovered_keys
-        assert "person_count" in publisher._discovered_keys
-        mock_save.assert_called()
+        # Verify persistence was updated
+        mock_persistence.remove_discovery_key.assert_called_with("dog_count")
+        mock_persistence.add_discovery_key.assert_called_with("person_count")
 
 if __name__ == '__main__':
     unittest.main()

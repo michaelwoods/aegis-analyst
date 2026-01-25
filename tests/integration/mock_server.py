@@ -6,6 +6,31 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 class MockServicesHandler(BaseHTTPRequestHandler):
     def do_GET(self):
+        # Frigate: Get Reviews
+        if self.path.startswith("/api/review") and "thumbnail.jpg" not in self.path:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            response = [
+                {
+                    "id": "rev_1",
+                    "severity": "alert",
+                    "camera": "front_door",
+                    "start_time": time.time() - 3600,
+                    "data": {"objects": ["person"]}
+                }
+            ]
+            self.wfile.write(json.dumps(response).encode())
+            return
+
+        # Frigate: Get Review Snapshot
+        if "thumbnail.jpg" in self.path:
+            self.send_response(200)
+            self.send_header("Content-Type", "image/jpeg")
+            self.end_headers()
+            self.wfile.write(b"\xff\xd8\xff\xe0\x00\x10JFIF" + b"fake_review_bytes")
+            return
+
         # Frigate: Get Events
         if self.path.startswith("/api/events") and "snapshot.jpg" not in self.path:
             self.send_response(200)

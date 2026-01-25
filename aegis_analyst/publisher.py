@@ -1,21 +1,20 @@
 import json
 import logging
-import os
 
 import paho.mqtt.client as mqtt
 
 from aegis_analyst.config import MqttConfig
+from aegis_analyst.persistence import PersistenceManager
 
 logger = logging.getLogger(__name__)
 
-CACHE_FILE = ".mqtt_discovery_cache.json"
-
 
 class MqttPublisher:
-    def __init__(self, config: MqttConfig):
+    def __init__(self, config: MqttConfig, persistence: PersistenceManager):
         self.config = config
+        self.persistence = persistence
         self.client = mqtt.Client()
-        self._discovered_keys: set[str] = self._load_cache()
+        self._discovered_keys: set[str] = self.persistence.get_discovery_keys()
 
         if config.username and config.password:
             self.client.username_pw_set(config.username, config.password)
@@ -27,22 +26,6 @@ class MqttPublisher:
             self._publish_main_sensors()
         except Exception as e:
             logger.error(f"Failed to connect to MQTT broker: {e}")
-
-    def _load_cache(self) -> set[str]:
-        if os.path.exists(CACHE_FILE):
-            try:
-                with open(CACHE_FILE, "r") as f:
-                    return set(json.load(f))
-            except Exception as e:
-                logger.warning(f"Failed to load MQTT discovery cache: {e}")
-        return set()
-
-    def _save_cache(self):
-        try:
-            with open(CACHE_FILE, "w") as f:
-                json.dump(list(self._discovered_keys), f)
-        except Exception as e:
-            logger.warning(f"Failed to save MQTT discovery cache: {e}")
 
     def _get_device_info(self):
         return {
@@ -96,7 +79,7 @@ class MqttPublisher:
             state_class="measurement", # Allows long-term statistics graphing in HA
         )
         self._discovered_keys.add(object_id)
-        self._save_cache()
+        self.persistence.add_discovery_key(object_id)
 
     def _publish_discovery_payload(self, component: str, object_id: str, name: str, icon: str, state_class: str | None = None):
         """Generic discovery publisher."""
@@ -142,8 +125,7 @@ class MqttPublisher:
         for object_id in orphaned:
             self._clear_discovery_payload("sensor", object_id)
             self._discovered_keys.remove(object_id)
-        
-        self._save_cache()
+            self.persistence.remove_discovery_key(object_id)
 
     def publish_run(self, report: str, global_stats: dict[str, int], camera_stats: dict[str, dict[str, int]], total_events: int):
         """

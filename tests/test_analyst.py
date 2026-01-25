@@ -126,3 +126,51 @@ def test_format_events_to_text(analyst):
     formatted = analyst._format_events_to_text(events)
     assert "- [2026-01-24 12:00:00] front_door: person - A person [Ctx: front_door=on]" in formatted
     assert "- [2026-01-24 12:05:00] driveway: car - A car" in formatted
+
+def test_summarize_description(analyst):
+
+    analyst.llm.return_value = "A short summary"
+
+    summary = analyst.summarize_description("A very long and detailed AI description")
+
+    assert summary == "A short summary"
+
+
+
+def test_analyze_event(analyst):
+
+    # Mock LLM for correlation
+
+    analyst.llm.return_value = "Correlated narrative."
+
+    
+
+    vision_desc = "A person at the door."
+
+    ha_context = {"binary_sensor.front_door": [{"state": "on"}]}
+
+    
+
+    result = analyst.analyze_event(vision_desc, ha_context)
+
+    assert result == "Correlated narrative."
+
+    
+
+    # Verify HA context formatting
+
+    if not analyst.llm.invoke.called:
+
+        call_args = analyst.llm.call_args
+
+    else:
+
+        call_args = analyst.llm.invoke.call_args
+
+    
+
+    invoked_text = str(call_args[0][0])
+
+    assert "front_door=on" in invoked_text
+
+    assert vision_desc in invoked_text

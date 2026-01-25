@@ -9,7 +9,7 @@ from aegis_analyst.config import load_config
 from aegis_analyst.frigate_client import FrigateClient
 from aegis_analyst.ha_client import HomeAssistantClient
 from aegis_analyst.inference_engine import InferenceEngine
-from aegis_analyst.models import EnrichedEvent
+from aegis_analyst.persistence import PersistenceManager
 from aegis_analyst.publisher import MqttPublisher
 
 # Configure Logging
@@ -21,155 +21,151 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-def process_event(i, total_found, event, config, frigate, inference, ha, enriched_events, global_stats, camera_stats, lock):
-    """Worker function to process a single event."""
-    start_time_ts = event.start_time
-    # Use end_time if available, otherwise assume 30s duration
-    end_time_ts = event.end_time if event.end_time else start_time_ts + 30
+def process_review(i, total_found, review, config, frigate, inference, ha, analyst, persistence, enriched_reviews, global_stats, camera_stats, lock):
+    """Worker function to process a single review item."""
+    review_id = review.get("id")
+    if persistence.is_review_processed(review_id):
+        logger.info(f"Skipping already processed review {review_id}")
+        return
+
+    start_time_ts = review.get("start_time", 0)
+    end_time_ts = review.get("end_time", start_time_ts + 30)
+    camera = review.get("camera", "unknown")
+    severity = review.get("severity", "detection")
 
     start_dt = datetime.fromtimestamp(start_time_ts)
     end_dt = datetime.fromtimestamp(end_time_ts)
-    time_str = start_dt.strftime("%Y-%m-%d %H:%M:%S")
 
     logger.info(
-        f"[{i}/{total_found}] Processing event {event.id} "
-        f"({event.label} on {event.camera})..."
+        f"[{i}/{total_found}] Processing review {review_id} "
+        f"({severity} on {camera})..."
     )
 
-    # 0. Check if Frigate already has a Generative AI description
-    description = event.frigate_description or event.sub_label
-    if description:
-        logger.info(f"Using existing description from Frigate for {event.id}")
-    else:
-        # Perception (Vision) - No existing description, we must generate one
-        # Get Snapshots (Multi-frame support)
-        snapshots = []
-
-        # 1. Try dedicated snapshot (Primary Evidence)
-        if not event.has_snapshot:
-            logger.info(f"Event {event.id} metadata indicates no snapshot saved.")
-
-        main_snapshot = frigate.get_snapshot(event.id)
-        if main_snapshot:
-            logger.info(f"Acquired primary snapshot from Frigate for event {event.id}")
-            snapshots.append(main_snapshot)
-
-        # 2. Multi-frame fetching from recording
-        target_frames = config.system.frames_per_event
-        if not snapshots and target_frames < 1:
-            target_frames = 1
-
-        if len(snapshots) < target_frames:
-            needed = target_frames - len(snapshots)
-            logger.info(f"Attempting to extract {needed} additional frame(s) from recordings for event {event.id}")
-            # Calculate timestamps distributed across the event duration
-            duration = (end_time_ts - start_time_ts)
-            interval = duration / (needed + 1)
-
-            for f in range(1, needed + 1):
-                ts = start_time_ts + (interval * f)
-                frame = frigate.get_frame_from_recording(event.camera, ts)
-                if frame:
-                    logger.info(f"Acquired frame from recording at {ts} for event {event.id}")
-                    snapshots.append(frame)
-
-        # 3. Last Resort: Try thumbnail
-        if not snapshots:
-            logger.info(f"No snapshots or recording frames found for event {event.id}. Trying thumbnail...")
-            thumb = frigate.get_thumbnails(event.id)
-            if thumb:
-                logger.info(f"Acquired thumbnail for event {event.id}")
-                snapshots.append(thumb)
-
-        if snapshots:
-            logger.info(f"Total images acquired for event {event.id}: {len(snapshots)}")
+    # Tier 1: Perception (Vision)
+    # Check if review already has a description (from Frigate GenAI)
+    # The review item might have multiple detections, but we look for a top-level description
+    vision_description = review.get("data", {}).get("description")
+    
+    if not vision_description:
+        # Fallback Perception - No existing description, we must generate one
+        snapshot = frigate.get_review_snapshot(review_id)
+        if snapshot:
+            # Simple prompt for the VLM
+            labels = review.get("data", {}).get("objects", [])
+            label_str = ", ".join(labels) if labels else "activity"
+            prompt = f"Describe this {label_str} detected on {camera} camera. Focus on security relevant details."
+            vision_description = inference.analyze([snapshot], prompt)
         else:
-            logger.warning(f"Skipping {event.id}: No visual data found.")
+            logger.warning(f"Skipping review {review_id}: No visual data found.")
             return
-
-        # Perception (Vision) - This part hits the GPU
-        prompt = f"Describe this {event.label} detected on {event.camera} camera. Focus on security relevant details like clothing, activity, or vehicle type."
-        description = inference.analyze(snapshots, prompt)
-
-        # 4. Optional: Write back to Frigate
-        if config.frigate.write_back_enabled:
-            if config.frigate.write_back_target == "description":
-                frigate.set_description(event.id, description)
-            else:
-                # Default to sub_label
-                frigate.set_sub_label(event.id, event.camera, description)
 
     # Investigation (HA Context)
     context_start = start_dt - timedelta(seconds=10)
     context_end = end_dt + timedelta(seconds=10)
     ha_context = ha.get_context(context_start, context_end)
 
+    # Tier 2: Semantic Analysis (Investigation)
+    # Correlate vision description with HA context
+    try:
+        final_narrative = analyst.analyze_event(vision_description, ha_context)
+    except Exception as e:
+        logger.error(f"Failed semantic analysis for review {review_id}: {e}")
+        final_narrative = vision_description
+
+    # 4. Optional: Write back to Frigate
+    if config.frigate.write_back_enabled:
+        try:
+            # For reviews, we typically set description as sub_label isn't standard for review items via API yet,
+            # but Frigate UI uses 'description' for GenAI results.
+            frigate.set_description(review_id, final_narrative)
+        except Exception as e:
+            logger.error(f"Failed write-back for review {review_id}: {e}")
+
     # Thread-safe updates
     with lock:
-        enriched_event = EnrichedEvent(
-            event=event, description=description, context=ha_context, time_str=time_str
-        )
-        enriched_events.append(enriched_event)
-        
-        # Update Global Stats
-        global_stats[event.label] = global_stats.get(event.label, 0) + 1
-        
-        # Update Camera Stats
-        if event.camera not in camera_stats:
-            camera_stats[event.camera] = {}
-        cam_map = camera_stats[event.camera]
-        cam_map[event.label] = cam_map.get(event.label, 0) + 1
+        try:
+            # Record as processed
+            persistence.mark_review_processed(
+                review_id=review_id,
+                camera=camera,
+                severity=severity,
+                timestamp=start_time_ts,
+                description=final_narrative
+            )
+
+            # Update Global Stats (using severity)
+            global_stats[severity] = global_stats.get(severity, 0) + 1
+            
+            # Update Camera Stats
+            if camera not in camera_stats:
+                camera_stats[camera] = {}
+            cam_map = camera_stats[camera]
+            cam_map[severity] = cam_map.get(severity, 0) + 1
+        except Exception as e:
+            logger.error(f"Failed to record state for review {review_id}: {e}")
 
 
-def run_iteration(config, frigate, inference, ha, analyst, publisher):
+def run_iteration(config, frigate, inference, ha, analyst, persistence, publisher):
     # Calculate time window
     now = datetime.now()
     cutoff_time = now - timedelta(hours=config.system.max_catchup_hours)
     timestamp = cutoff_time.timestamp()
 
-    logger.info(f"Fetching events after {cutoff_time}...")
-    events = frigate.get_events(limit=config.system.batch_limit, after=timestamp)
-    logger.info(f"Found {len(events)} events.")
+    logger.info(f"Fetching reviews after {cutoff_time}...")
+    reviews = frigate.get_reviews(limit=config.system.batch_limit, after=timestamp)
+    logger.info(f"Found {len(reviews)} reviews.")
 
-    if not events:
-        logger.info("No new events to process.")
+    if not reviews:
+        logger.info("No new reviews to process.")
         return
 
-    enriched_events = []
+    enriched_reviews = []
     global_stats = {}
     camera_stats = {}
-    total_found = len(events)
+    total_found = len(reviews)
     lock = threading.Lock()
 
-    # Parallelize event processing
+    # Parallelize review processing
     max_workers = config.system.max_concurrent_tasks
-    logger.info(f"Processing events with {max_workers} concurrent workers...")
+    logger.info(f"Processing reviews with {max_workers} concurrent workers...")
     
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
-        for i, event in enumerate(events, 1):
+        for i, review in enumerate(reviews, 1):
             executor.submit(
-                process_event, i, total_found, event, config, 
-                frigate, inference, ha, enriched_events, global_stats, camera_stats, lock
+                process_review, i, total_found, review, config, 
+                frigate, inference, ha, analyst, persistence, enriched_reviews, global_stats, camera_stats, lock
             )
 
     # Reporting (Synthesis)
     logger.info("Generating Daily Security Report...")
-    # Analyst expects a list of dicts for the prompt, so we dump the models
-    report = analyst.generate_report(
-        [e.model_dump() for e in enriched_events],
-        start_time=cutoff_time,
-        end_time=now,
-        stats=global_stats
-    )
+    
+    # Use the DB to get ALL items in the window for the report
+    recent_items = persistence.get_recent_descriptions(after=timestamp, limit=500)
+    db_stats = persistence.get_stats(after=timestamp)
+    
+    report = "Report generation failed."
+    try:
+        report = analyst.generate_report(
+            recent_items,
+            start_time=cutoff_time,
+            end_time=now,
+            stats=db_stats["global"],
+            is_persisted=True
+        )
+    except Exception as e:
+        logger.error(f"Critical error during report synthesis: {e}")
 
     # Publish to MQTT
     logger.info("Publishing to Home Assistant via MQTT...")
-    publisher.publish_run(
-        report=report, 
-        global_stats=global_stats, 
-        camera_stats=camera_stats,
-        total_events=len(enriched_events)
-    )
+    try:
+        publisher.publish_run(
+            report=report, 
+            global_stats=db_stats["global"], 
+            camera_stats=db_stats["camera"],
+            total_events=len(recent_items)
+        )
+    except Exception as e:
+        logger.error(f"Failed to publish to MQTT: {e}")
     logger.info("Done.")
 
 
@@ -183,11 +179,12 @@ def run_agent():
 
     # Initialize Components
     try:
+        persistence = PersistenceManager()
         frigate = FrigateClient(config.frigate)
         inference = InferenceEngine(config.ollama)
         ha = HomeAssistantClient(config.home_assistant)
         analyst = SecurityAnalyst(config.ollama)
-        publisher = MqttPublisher(config.mqtt)
+        publisher = MqttPublisher(config.mqtt, persistence)
     except Exception as e:
         logger.error(f"Failed to initialize components: {e}")
         return
@@ -198,7 +195,7 @@ def run_agent():
 
     while True:
         try:
-            run_iteration(config, frigate, inference, ha, analyst, publisher)
+            run_iteration(config, frigate, inference, ha, analyst, persistence, publisher)
         except Exception as e:
             logger.error(f"Error during iteration: {e}")
 

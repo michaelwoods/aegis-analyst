@@ -31,20 +31,34 @@ graph TD
     Desc -- Text LLM --> Final[Daily Security Briefing]
 ```
 
-1.  **Perception:** [Frigate NVR](https://frigate.video/) detects objects. The agent retrieves visual evidence using a **robust fallback strategy** (Snapshot -> Video Frame -> Thumbnail) and validates the image format (supports JPEG, PNG, WebP).
-2.  **Analysis:** A Vision LLM (e.g., LLaVA) describes the scene.
-3.  **Investigation:** The agent queries Home Assistant's History API to correlate visual events with sensor data.
-4.  **Reporting:** A Text LLM (e.g., Llama 3) synthesizes a dense, narrative Daily Report.
-5.  **Presentation:** Results are published via **MQTT** as granular sensors for easy graphing and dashboarding.
+1.  **Perception (Tier 1):** [Frigate NVR](https://frigate.video/) detects objects and (ideally) generates a description using its native Generative AI. The agent retrieves these **Review Items**, prioritizing existing descriptions. If missing, it fallbacks to its own VLM logic.
+2.  **Analysis (Tier 2):** The agent performs **Semantic Correlation**. It correlates the visual description with Home Assistant's History API (e.g., "Person detected" + "Door opened") to produce a cohesive narrative.
+3.  **Reporting (Tier 3):** A Text LLM (e.g., Llama 3) synthesizes the day's enriched narratives into a dense, narrative Daily Report.
+4.  **Presentation:** Results are published via **MQTT** as granular sensors for easy graphing and dashboarding.
 
 ## 📋 Prerequisites
 
 *   **Inference Backend (Ollama):**
     *   NVIDIA GPU (Recommended: 6GB+ VRAM).
-    *   Ollama (v0.1.30+) running on host or in a separate container with GPU access.
-*   **Agent Service:**
-    *   Docker & Docker Compose.
-    *   Frigate NVR (v0.13+).
+    *   Ollama (v0.1.30+) running on host or in a separate container.
+*   **Frigate NVR (v0.14+):**
+    *   It is highly recommended to enable Frigate's native Generative AI for Tier 1 analysis.
+
+### Configuring Frigate Native GenAI (Recommended)
+To offload perception to Frigate, add the following to your `config.yml`:
+
+```yaml
+genai:
+  enabled: True
+  provider: ollama
+  base_url: http://ollama:11434
+  model: llava:7b # Or any supported VLM
+  roles:
+    - alert
+    - detection
+```
+
+Aegis Analyst will automatically detect these descriptions and skip its internal VLM step, focusing entirely on Home Assistant correlation.
 
 ### 🖥️ Hardware Constraints (Example: GTX 1060 6GB)
 This project is optimized for edge hardware with limited VRAM.

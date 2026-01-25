@@ -4,10 +4,10 @@
 PYTHON ?= python3
 PIP ?= pip
 
-# If .venv exists locally AND PYTHON was not overridden, try to use venv
-# We check if 'python3' matches the default to avoid overriding an explicit env var
-ifeq ($(PYTHON),python3)
-    ifneq (,$(wildcard ./.venv/bin/python3))
+# If .venv exists locally AND we are NOT in a Docker container, use it.
+# We detect Docker by the existence of /.dockerenv
+ifneq (,$(wildcard ./.venv/bin/python3))
+    ifeq (,$(wildcard /.dockerenv))
         PYTHON := ./.venv/bin/python3
         PIP := ./.venv/bin/pip
     endif

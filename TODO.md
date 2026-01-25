@@ -44,6 +44,7 @@
 ## Phase 8: Event-Driven Persistence & Frigate Review Integration
 - [ ] **State Persistence:** Implement a SQLite database to track processed events.
     - Store `event_id`, `camera`, `label`, `timestamp`, `ai_description`, and `processed_flag`.
+    - Migrate MQTT discovery key cache from JSON to SQLite for unified persistence.
 - [ ] **Event-Driven Analysis:** Transition from hourly batches to a "Continuous Polling" model (e.g., every 1-5 minutes).
     - Only process events that haven't been marked as `processed` in the DB.
 - [ ] **Hierarchical Summarization (Recursive Reporting):**

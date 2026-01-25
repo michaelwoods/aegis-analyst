@@ -12,13 +12,13 @@ class SecurityAnalyst:
         self.llm = OllamaLLM(base_url=config.url, model=config.text_model)
 
         self.summary_prompt = PromptTemplate(
-            input_variables=["events_json"],
+            input_variables=["events_text"],
             template="""
             You are a professional Security Analyst for a smart home. 
-            Below is a JSON list of security events detected by cameras, enriched with Home Assistant sensor context.
+            Below is a log of security events detected by cameras today.
             
-            EVENTS:
-            {events_json}
+            EVENT LOG:
+            {events_text}
             
             YOUR TASK:
             1. Provide a concise, narrative summary of the day's activity.
@@ -35,16 +35,38 @@ class SecurityAnalyst:
         )
         self.chain = self.summary_prompt | self.llm
 
+    def _format_events_to_text(self, events: list[dict[str, Any]]) -> str:
+        """
+        Convert list of event dicts into a token-efficient text format.
+        Format: [Time] Camera: Label - Description {Context}
+        """
+        lines = []
+        for e in events:
+            # Parse context if available
+            context_str = ""
+            if e.get("context"):
+                # Simplified context representation
+                active_context = []
+                for entity, history in e["context"].items():
+                    # Just grab the state if it changed
+                    if history:
+                        active_context.append(f"{entity.split('.')[-1]}={history[0].get('state')}")
+                if active_context:
+                    context_str = f" [Ctx: {', '.join(active_context)}]"
+
+            line = f"- [{e.get('time_str')}] {e.get('event', {}).get('camera')}: {e.get('event', {}).get('label')} - {e.get('description')}{context_str}"
+            lines.append(line)
+        
+        return "\n".join(lines)
+
     def generate_report(self, events: list[dict[str, Any]]) -> str:
         """
         Synthesize a final report from a list of enriched events.
         """
-        import json
-
-        events_json = json.dumps(events, indent=2)
+        events_text = self._format_events_to_text(events)
 
         try:
-            response = self.chain.invoke({"events_json": events_json})
+            response = self.chain.invoke({"events_text": events_text})
             return response.strip()
         except Exception as e:
             return f"Error generating security report: {e}"

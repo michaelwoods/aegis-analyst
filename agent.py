@@ -9,7 +9,6 @@ from aegis_analyst.config import load_config
 from aegis_analyst.frigate_client import FrigateClient
 from aegis_analyst.ha_client import HomeAssistantClient
 from aegis_analyst.inference_engine import InferenceEngine
-from aegis_analyst.models import EnrichedEvent
 from aegis_analyst.persistence import PersistenceManager
 from aegis_analyst.publisher import MqttPublisher
 
@@ -36,7 +35,6 @@ def process_review(i, total_found, review, config, frigate, inference, ha, analy
 
     start_dt = datetime.fromtimestamp(start_time_ts)
     end_dt = datetime.fromtimestamp(end_time_ts)
-    time_str = start_dt.strftime("%Y-%m-%d %H:%M:%S")
 
     logger.info(
         f"[{i}/{total_found}] Processing review {review_id} "

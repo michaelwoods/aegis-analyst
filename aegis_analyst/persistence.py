@@ -116,7 +116,7 @@ class PersistenceManager:
         Get aggregated statistics from the database.
         Returns a dict with 'global' and 'camera' keys.
         """
-        stats = {"global": {}, "camera": {}}
+        stats: Dict[str, Any] = {"global": {}, "camera": {}}
         try:
             query = "SELECT camera, severity, COUNT(*) as count FROM processed_reviews"
             params = []

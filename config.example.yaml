@@ -26,5 +26,5 @@ home_assistant:
 
 system:
   max_catchup_hours: 24
-  batch_limit: 10
+  batch_limit: 100
   frames_per_event: 1

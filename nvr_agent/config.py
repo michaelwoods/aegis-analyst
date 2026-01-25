@@ -35,7 +35,7 @@ class MqttConfig(BaseModel):
 
 class SystemConfig(BaseModel):
     max_catchup_hours: int = 48
-    batch_limit: int = 50
+    batch_limit: int = 100
     frames_per_event: int = 1
 
 

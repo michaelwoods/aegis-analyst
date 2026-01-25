@@ -1,4 +1,5 @@
 import logging
+import time
 from datetime import datetime, timedelta
 
 from nvr_agent.analyst import SecurityAnalyst
@@ -18,25 +19,7 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-def run_agent():
-    # Load Config
-    try:
-        config = load_config()
-    except Exception as e:
-        logger.error(f"Failed to load config: {e}")
-        return
-
-    # Initialize Components
-    try:
-        frigate = FrigateClient(config.frigate)
-        inference = InferenceEngine(config.ollama)
-        ha = HomeAssistantClient(config.home_assistant)
-        analyst = SecurityAnalyst(config.ollama)
-        publisher = MqttPublisher(config.mqtt)
-    except Exception as e:
-        logger.error(f"Failed to initialize components: {e}")
-        return
-
+def run_iteration(config, frigate, inference, ha, analyst, publisher):
     # Calculate time window
     now = datetime.now()
     cutoff_time = now - timedelta(hours=config.system.max_catchup_hours)
@@ -45,6 +28,10 @@ def run_agent():
     logger.info(f"Fetching events after {cutoff_time}...")
     events = frigate.get_events(limit=config.system.batch_limit, after=timestamp)
     logger.info(f"Found {len(events)} events.")
+
+    if not events:
+        logger.info("No new events to process.")
+        return
 
     enriched_events = []
     stats = {}
@@ -133,6 +120,37 @@ def run_agent():
         report=report, stats=stats, total_events=len(enriched_events)
     )
     logger.info("Done.")
+
+
+def run_agent():
+    # Load Config
+    try:
+        config = load_config()
+    except Exception as e:
+        logger.error(f"Failed to load config: {e}")
+        return
+
+    # Initialize Components
+    try:
+        frigate = FrigateClient(config.frigate)
+        inference = InferenceEngine(config.ollama)
+        ha = HomeAssistantClient(config.home_assistant)
+        analyst = SecurityAnalyst(config.ollama)
+        publisher = MqttPublisher(config.mqtt)
+    except Exception as e:
+        logger.error(f"Failed to initialize components: {e}")
+        return
+
+    logger.info(f"Agent started. Polling interval: {config.system.polling_interval_minutes} minutes.")
+
+    while True:
+        try:
+            run_iteration(config, frigate, inference, ha, analyst, publisher)
+        except Exception as e:
+            logger.error(f"Error during iteration: {e}")
+        
+        logger.info(f"Sleeping for {config.system.polling_interval_minutes} minutes...")
+        time.sleep(config.system.polling_interval_minutes * 60)
 
 
 if __name__ == "__main__":

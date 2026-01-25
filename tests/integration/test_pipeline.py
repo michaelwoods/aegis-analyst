@@ -96,7 +96,12 @@ def test_end_to_end_pipeline(mock_infrastructure, integration_config):
         MockMqttClass.return_value = mock_mqtt_instance
 
         # EXECUTE THE AGENT
-        run_agent()
+        # We patch time.sleep to break the infinite loop after one iteration
+        with patch("time.sleep", side_effect=KeyboardInterrupt):
+            try:
+                run_agent()
+            except KeyboardInterrupt:
+                pass
 
         # VERIFY OUTPUT
         messages = mock_mqtt_instance.published_messages

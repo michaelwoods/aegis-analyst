@@ -32,7 +32,11 @@ class TestConfig(unittest.TestCase):
                 "token": "test-token",
                 "context_entities": ["binary_sensor.door"],
             },
-            "system": {"max_catchup_hours": 24, "batch_limit": 100},
+            "system": {
+                "max_catchup_hours": 24, 
+                "batch_limit": 100,
+                "polling_interval_minutes": 60
+            },
         }
         with open(self.test_config_path, "w") as f:
             yaml.dump(self.config_data, f)
@@ -47,6 +51,7 @@ class TestConfig(unittest.TestCase):
         self.assertEqual(config.frigate.url, "http://test-frigate:5000")
         self.assertEqual(config.mqtt.broker, "test-broker")
         self.assertEqual(config.system.batch_limit, 100)
+        self.assertEqual(config.system.polling_interval_minutes, 60)
 
 
 if __name__ == "__main__":

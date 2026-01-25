@@ -29,6 +29,7 @@ class TestAgent(unittest.TestCase):
         mock_frigate.get_snapshot.return_value = b'\xff\xd8JFIF'
         mock_inference.analyze.return_value = "desc"
         mock_ha.get_context.return_value = {"ctx": []}
+        mock_analyst.analyze_event.return_value = "narrative"
         mock_analyst.summarize_description.return_value = "summary"
 
         process_event(1, 1, event, mock_config, mock_frigate, mock_inference, mock_ha, mock_analyst, mock_persistence, enriched_events, global_stats, camera_stats, lock)
@@ -36,7 +37,7 @@ class TestAgent(unittest.TestCase):
         self.assertEqual(len(enriched_events), 1)
         self.assertEqual(global_stats["person"], 1)
         self.assertEqual(camera_stats["front_door"]["person"], 1)
-        self.assertEqual(enriched_events[0].description, "desc")
+        self.assertEqual(enriched_events[0].description, "narrative")
         mock_persistence.mark_event_processed.assert_called_once()
 
     def test_process_event_skips_processed(self):
@@ -83,11 +84,12 @@ class TestAgent(unittest.TestCase):
             has_snapshot=True, sub_label="A known person"
         )
         mock_ha.get_context.return_value = {}
+        mock_analyst.analyze_event.return_value = "A known person correlated"
 
         process_event(1, 1, event, mock_config, mock_frigate, mock_inference, mock_ha, mock_analyst, mock_persistence, enriched_events, global_stats, camera_stats, lock)
 
         self.assertEqual(len(enriched_events), 1)
-        self.assertEqual(enriched_events[0].description, "A known person")
+        self.assertEqual(enriched_events[0].description, "A known person correlated")
         mock_inference.analyze.assert_not_called()
         mock_frigate.get_snapshot.assert_not_called()
         mock_persistence.mark_event_processed.assert_called_once()

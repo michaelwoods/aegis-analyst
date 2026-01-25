@@ -72,9 +72,32 @@ class SecurityAnalyst:
             """,
         )
 
+        # 4. Semantic Analysis Prompt (The "Investigation" step - Tier 2)
+        self.semantic_prompt = PromptTemplate(
+            input_variables=["vision_description", "ha_context"],
+            template="""
+            You are a professional Security Analyst. Your task is to correlate a visual description from a camera with smart home sensor data.
+            
+            VISION DESCRIPTION:
+            {vision_description}
+            
+            HOME ASSISTANT CONTEXT:
+            {ha_context}
+            
+            YOUR TASK:
+            1. Synthesize the visual evidence and the sensor data into a single, cohesive narrative sentence.
+            2. If the sensors explain the action (e.g. "Person arrived" + "Door unlocked"), mention the correlation.
+            3. If the sensors are irrelevant, focus on the visual evidence.
+            4. Keep it concise and objective.
+            
+            Example: "A person in a red jacket arrived at the front door, which was unlocked shortly after."
+            """,
+        )
+
         self.chunk_chain = self.chunk_prompt | self.llm
         self.summary_chain = self.summary_prompt | self.llm
         self.short_summary_chain = self.short_summary_prompt | self.llm
+        self.semantic_chain = self.semantic_prompt | self.llm
 
     def _format_events_to_text(self, events: list[dict]) -> str:
         """Convert list of event dicts into a token-efficient text format."""
@@ -119,6 +142,27 @@ class SecurityAnalyst:
         except Exception as e:
             logger.error(f"Error summarizing description: {e}")
             return description[:50]
+
+    def analyze_event(self, vision_description: str, ha_context: dict) -> str:
+        """Perform Tier 2 semantic analysis by correlating vision and sensor data."""
+        # Format HA context for the prompt
+        context_lines = []
+        for entity, history in ha_context.items():
+            if history:
+                # Get the most recent state in this window
+                state = history[0].get("state")
+                context_lines.append(f"{entity.split('.')[-1]}={state}")
+        
+        ctx_str = ", ".join(context_lines) if context_lines else "No relevant sensor activity."
+        
+        try:
+            return self.semantic_chain.invoke({
+                "vision_description": vision_description,
+                "ha_context": ctx_str
+            }).strip()
+        except Exception as e:
+            logger.error(f"Error during semantic analysis: {e}")
+            return vision_description
 
     def generate_report(
         self, 

@@ -41,12 +41,13 @@ def process_event(i, total_found, event, config, frigate, inference, ha, analyst
         f"({event.label} on {event.camera})..."
     )
 
-    # 0. Check if Frigate already has a Generative AI description
-    description = event.frigate_description or event.sub_label
-    if description:
-        logger.info(f"Using existing description from Frigate for {event.id}")
+    # Tier 1: Perception (Vision)
+    # Check if Frigate already has a Generative AI description
+    vision_description = event.frigate_description or event.sub_label
+    if vision_description:
+        logger.info(f"Using existing vision description from Frigate for {event.id}")
     else:
-        # Perception (Vision) - No existing description, we must generate one
+        # Fallback Perception - No existing description, we must generate one
         # Get Snapshots (Multi-frame support)
         snapshots = []
 
@@ -94,31 +95,35 @@ def process_event(i, total_found, event, config, frigate, inference, ha, analyst
 
         # Perception (Vision) - This part hits the GPU
         prompt = f"Describe this {event.label} detected on {event.camera} camera. Focus on security relevant details like clothing, activity, or vehicle type."
-        description = inference.analyze(snapshots, prompt)
-
-        # 4. Optional: Write back to Frigate
-        if config.frigate.write_back_enabled:
-            if config.frigate.write_back_target == "description":
-                frigate.set_description(event.id, description)
-            else:
-                # Default to sub_label - use a short summary for UI
-                short_summary = analyst.summarize_description(description)
-                
-                # Promotion logic: Add ALERT prefix for interesting labels
-                if event.label in ["person", "car"]:
-                    short_summary = f"ALERT: {short_summary}"
-                
-                frigate.set_sub_label(event.id, event.camera, short_summary)
+        vision_description = inference.analyze(snapshots, prompt)
 
     # Investigation (HA Context)
     context_start = start_dt - timedelta(seconds=10)
     context_end = end_dt + timedelta(seconds=10)
     ha_context = ha.get_context(context_start, context_end)
 
+    # Tier 2: Semantic Analysis (Investigation)
+    # Correlate vision description with HA context
+    final_narrative = analyst.analyze_event(vision_description, ha_context)
+
+    # 4. Optional: Write back to Frigate
+    if config.frigate.write_back_enabled:
+        if config.frigate.write_back_target == "description":
+            frigate.set_description(event.id, final_narrative)
+        else:
+            # Default to sub_label - use a short summary for UI
+            short_summary = analyst.summarize_description(final_narrative)
+            
+            # Promotion logic: Add ALERT prefix for interesting labels
+            if event.label in ["person", "car"]:
+                short_summary = f"ALERT: {short_summary}"
+            
+            frigate.set_sub_label(event.id, event.camera, short_summary)
+
     # Thread-safe updates
     with lock:
         enriched_event = EnrichedEvent(
-            event=event, description=description, context=ha_context, time_str=time_str
+            event=event, description=final_narrative, context=ha_context, time_str=time_str
         )
         enriched_events.append(enriched_event)
         
@@ -128,7 +133,7 @@ def process_event(i, total_found, event, config, frigate, inference, ha, analyst
             camera=event.camera,
             label=event.label,
             timestamp=event.start_time,
-            description=description
+            description=final_narrative
         )
 
         # Update Global Stats

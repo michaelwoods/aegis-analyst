@@ -1,5 +1,6 @@
 import unittest
 import threading
+from datetime import datetime
 from unittest.mock import MagicMock, patch
 
 from agent import run_agent, run_iteration, process_event
@@ -87,6 +88,10 @@ class TestAgent(unittest.TestCase):
         self.assertTrue(analyze_args[0][0].startswith(b"\xff\xd8"))
 
         mock_analyst.generate_report.assert_called_once()
+        # Verify that generate_report was called with datetimes
+        args, kwargs = mock_analyst.generate_report.call_args
+        self.assertIsInstance(kwargs.get('start_time'), datetime)
+        self.assertIsInstance(kwargs.get('end_time'), datetime)
         mock_publisher.publish_run.assert_called_once()
 
         args, kwargs = mock_publisher.publish_run.call_args

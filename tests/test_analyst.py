@@ -1,5 +1,6 @@
 import pytest
 from unittest.mock import patch
+from datetime import datetime
 from aegis_analyst.analyst import SecurityAnalyst
 from aegis_analyst.config import OllamaConfig
 
@@ -30,8 +31,28 @@ def test_generate_report_single_chunk(analyst):
     ]
 
     analyst.llm.return_value = "Summary: All good."
-    report = analyst.generate_report(events)
+    report = analyst.generate_report(
+        events, 
+        start_time=datetime(2026, 1, 24, 0, 0), 
+        end_time=datetime(2026, 1, 24, 23, 59)
+    )
     assert report == "Summary: All good."
+
+    # Verify format
+    if not analyst.llm.invoke.called:
+        call_args = analyst.llm.call_args
+    else:
+        call_args = analyst.llm.invoke.call_args
+
+    invoked_arg = call_args[0][0]
+    if hasattr(invoked_arg, "text"):
+        invoked_text = invoked_arg.text
+    else:
+        invoked_text = str(invoked_arg)
+
+    assert "Timeframe: 2026-01-24 00:00:00 to 2026-01-24 23:59:00" in invoked_text
+    assert "[2026-01-24 12:00:00]" in invoked_text
+    assert "front_door: person" in invoked_text
 
 def test_generate_report_multi_chunk(analyst):
     # Test case with 25 events (requires 2 chunks)
@@ -51,6 +72,10 @@ def test_generate_report_multi_chunk(analyst):
         "Final Daily Report"
     ]
 
-    report = analyst.generate_report(events)
+    report = analyst.generate_report(
+        events,
+        start_time=datetime(2026, 1, 24, 0, 0), 
+        end_time=datetime(2026, 1, 24, 23, 59)
+    )
     assert report == "Final Daily Report"
     assert analyst.llm.call_count == 3

@@ -133,7 +133,11 @@ def run_iteration(config, frigate, inference, ha, analyst, publisher):
     # Reporting (Synthesis)
     logger.info("Generating Daily Security Report...")
     # Analyst expects a list of dicts for the prompt, so we dump the models
-    report = analyst.generate_report([e.model_dump() for e in enriched_events])
+    report = analyst.generate_report(
+        [e.model_dump() for e in enriched_events],
+        start_time=cutoff_time,
+        end_time=now
+    )
 
     # Publish to MQTT
     logger.info("Publishing to Home Assistant via MQTT...")

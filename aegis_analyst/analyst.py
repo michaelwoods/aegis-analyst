@@ -1,4 +1,5 @@
 import logging
+from datetime import datetime
 
 from langchain_core.prompts import PromptTemplate
 from langchain_ollama import OllamaLLM
@@ -77,12 +78,17 @@ class SecurityAnalyst:
             lines.append(line)
         return "\n".join(lines)
 
-    def generate_report(self, events: list[dict]) -> str:
+    def generate_report(self, events: list[dict], start_time: datetime | None = None, end_time: datetime | None = None) -> str:
         """
         Synthesize a final report using a Map-Reduce strategy to handle large context.
         """
         if not events:
             return "No events detected to report."
+
+        # Include timeframe context if provided
+        timeframe_str = ""
+        if start_time and end_time:
+            timeframe_str = f"Timeframe: {start_time.strftime('%Y-%m-%d %H:%M:%S')} to {end_time.strftime('%Y-%m-%d %H:%M:%S')}\n"
 
         # Chunk size: 20 events per LLM call (~1000-2000 tokens)
         chunk_size = 20
@@ -94,7 +100,7 @@ class SecurityAnalyst:
             # If everything fits in one chunk, run the direct summary
             events_text = self._format_events_to_text(events)
             try:
-                return self.summary_chain.invoke({"summaries": events_text}).strip()
+                return self.summary_chain.invoke({"summaries": timeframe_str + events_text}).strip()
             except Exception as e:
                 return f"Error generating security report: {e}"
 
@@ -106,13 +112,14 @@ class SecurityAnalyst:
             try:
                 logger.info(f"Processing summary chunk {i}/{len(event_chunks)}...")
                 summary = self.chunk_chain.invoke({"events_text": events_text})
-                chunk_summaries.append(f"BATCH {i} SUMMARY:\n{summary.strip()}")
+                # No "Batch" markers here - we want the reducer to see a seamless stream of summaries
+                chunk_summaries.append(summary.strip())
             except Exception as e:
                 logger.error(f"Error summarizing chunk {i}: {e}")
 
         # The Reduce Step
         logger.info("Synthesizing final report from chunk summaries...")
-        combined_summaries = "\n\n".join(chunk_summaries)
+        combined_summaries = timeframe_str + "\n\n".join(chunk_summaries)
         try:
             response = self.summary_chain.invoke({"summaries": combined_summaries})
             return response.strip()

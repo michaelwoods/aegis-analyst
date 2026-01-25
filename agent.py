@@ -1,4 +1,4 @@
-import time
+import logging
 from datetime import datetime, timedelta
 from nvr_agent.config import load_config
 from nvr_agent.frigate_client import FrigateClient
@@ -7,29 +7,41 @@ from nvr_agent.publisher import MqttPublisher
 from nvr_agent.ha_client import HomeAssistantClient
 from nvr_agent.analyst import SecurityAnalyst
 
+# Configure Logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    datefmt='%Y-%m-%d %H:%M:%S'
+)
+logger = logging.getLogger(__name__)
+
 def run_agent():
     # Load Config
     try:
         config = load_config()
     except Exception as e:
-        print(f"Failed to load config: {e}")
+        logger.error(f"Failed to load config: {e}")
         return
 
     # Initialize Components
-    frigate = FrigateClient(config.frigate)
-    inference = InferenceEngine(config.ollama)
-    ha = HomeAssistantClient(config.home_assistant)
-    analyst = SecurityAnalyst(config.ollama)
-    publisher = MqttPublisher(config.mqtt)
+    try:
+        frigate = FrigateClient(config.frigate)
+        inference = InferenceEngine(config.ollama)
+        ha = HomeAssistantClient(config.home_assistant)
+        analyst = SecurityAnalyst(config.ollama)
+        publisher = MqttPublisher(config.mqtt)
+    except Exception as e:
+        logger.error(f"Failed to initialize components: {e}")
+        return
 
     # Calculate time window
     now = datetime.now()
     cutoff_time = now - timedelta(hours=config.system.max_catchup_hours)
     timestamp = cutoff_time.timestamp()
 
-    print(f"Fetching events after {cutoff_time}...")
+    logger.info(f"Fetching events after {cutoff_time}...")
     events = frigate.get_events(limit=config.system.batch_limit, after=timestamp)
-    print(f"Found {len(events)} events.")
+    logger.info(f"Found {len(events)} events.")
 
     enriched_events = []
     stats = {}
@@ -45,7 +57,7 @@ def run_agent():
         end_dt = datetime.fromtimestamp(end_time_ts)
         time_str = start_dt.strftime('%Y-%m-%d %H:%M:%S')
 
-        print(f"Processing event {event_id} ({label} on {camera})...")
+        logger.debug(f"Processing event {event_id} ({label} on {camera})...")
         
         # Get Snapshots (Multi-frame support)
         snapshots = []
@@ -54,7 +66,7 @@ def run_agent():
             snapshots.append(main_snapshot)
         
         if not snapshots:
-            print(f"Skipping {event_id}: No snapshot.")
+            logger.warning(f"Skipping {event_id}: No snapshot.")
             continue
 
         # Perception (Vision)
@@ -81,11 +93,11 @@ def run_agent():
         stats[label] = stats.get(label, 0) + 1
 
     # Reporting (Synthesis)
-    print("Generating Daily Security Report...")
+    logger.info("Generating Daily Security Report...")
     report = analyst.generate_report(enriched_events)
 
     # Publish to MQTT
-    print("Publishing to Home Assistant via MQTT...")
+    logger.info("Publishing to Home Assistant via MQTT...")
     publisher.publish(
         state=f"Processed {len(enriched_events)} events",
         attributes={
@@ -95,7 +107,7 @@ def run_agent():
             "last_updated": datetime.now().isoformat()
         }
     )
-    print("Done.")
+    logger.info("Done.")
 
 if __name__ == "__main__":
     run_agent()

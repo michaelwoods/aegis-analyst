@@ -1,13 +1,10 @@
 services:
-  agent:
+  # Base configuration shared by all profiles
+  x-agent-base: &agent-base
     build: .
-    volumes:
-      - .:/app
     environment:
       - PYTHONUNBUFFERED=1
-    # GPU support would go here, but for testing config/logic we don't strictly need it yet.
-    # We will add the runtime: nvidia later or comment it out for now as per bootstrap guidance.
-    # GPU support - Uncomment for production with NVIDIA Runtime
+    # Uncomment deploy section below for GPU support in production
     # deploy:
     #   resources:
     #     reservations:
@@ -15,8 +12,36 @@ services:
     #         - driver: nvidia
     #           count: 1
     #           capabilities: [gpu]
-    # For now, to allow running on systems without nvidia runtime for basic logic tests:
-    # We might need to make the gpu part optional or overrideable.
-    # But adhering to bootstrap:
+
+  # --- Development Profile ---
+  # Run with: docker compose --profile dev up
+  agent-dev:
+    <<: *agent-base
+    profiles: ["dev"]
+    container_name: nvr-agent-dev
+    volumes:
+      - .:/app # Mount source for live editing/testing
+    command: python agent.py
+    environment:
+      - PYTHONUNBUFFERED=1
+      - LOG_LEVEL=DEBUG
+
+  # --- Production Profile ---
+  # Run with: docker compose --profile prod up -d
+  agent-prod:
+    <<: *agent-base
+    profiles: ["prod"]
+    container_name: nvr-agent
+    restart: unless-stopped
+    # No volume mount; code is baked into the image via Dockerfile
     
-  # Mock services could be added here for integration testing (e.g. mock frigate/ollama)
+  # --- Integration Test Profile ---
+  # Run with: docker compose --profile test up
+  # (Optional: useful for CI/CD environments)
+  agent-test:
+    <<: *agent-base
+    profiles: ["test"]
+    container_name: nvr-agent-test
+    volumes:
+      - .:/app
+    command: make check

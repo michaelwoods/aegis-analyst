@@ -2,3 +2,7 @@ requests
 pyyaml
 pydantic
 paho-mqtt
+langchain
+langchain-community
+pytest
+pytest-mock

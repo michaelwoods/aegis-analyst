@@ -31,13 +31,26 @@ class FrigateClient:
 
     def get_snapshot(self, event_id: str) -> Optional[bytes]:
         """
-        Retrieve the snapshot image for a specific event.
+        Fetch the best snapshot for an event.
         """
         url = f"{self.base_url}/api/events/{event_id}/snapshot.jpg"
         try:
-            response = requests.get(url, stream=True, timeout=10)
+            response = requests.get(url, timeout=10)
             response.raise_for_status()
             return response.content
         except requests.RequestException as e:
-            print(f"Error fetching snapshot for {event_id}: {e}")
+            print(f"Error fetching snapshot for event {event_id}: {e}")
+            return None
+
+    def get_thumbnails(self, event_id: str) -> Optional[bytes]:
+        """
+        Fetch the thumbnail for an event.
+        """
+        url = f"{self.base_url}/api/events/{event_id}/thumbnail.jpg"
+        try:
+            response = requests.get(url, timeout=10)
+            response.raise_for_status()
+            return response.content
+        except requests.RequestException as e:
+            print(f"Error fetching thumbnail for event {event_id}: {e}")
             return None

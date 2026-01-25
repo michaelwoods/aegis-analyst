@@ -10,8 +10,14 @@ class FrigateConfig(BaseModel):
 
 class OllamaConfig(BaseModel):
     url: str
-    model: str
+    vision_model: str = Field(..., description="VLM for image analysis (e.g. llava)")
+    text_model: str = Field(..., description="LLM for report synthesis (e.g. llama3)")
     fallback_model: str
+
+class HomeAssistantConfig(BaseModel):
+    url: str
+    token: str
+    context_entities: List[str] = Field(default_factory=list)
 
 class MqttConfig(BaseModel):
     broker: str
@@ -24,11 +30,13 @@ class MqttConfig(BaseModel):
 class SystemConfig(BaseModel):
     max_catchup_hours: int = 48
     batch_limit: int = 50
+    frames_per_event: int = 1
 
 class AppConfig(BaseModel):
     frigate: FrigateConfig
     ollama: OllamaConfig
     mqtt: MqttConfig
+    home_assistant: HomeAssistantConfig
     system: SystemConfig
 
 def load_config(config_path: str = "config.yaml") -> AppConfig:

@@ -44,11 +44,15 @@ class FrigateClient:
     def get_snapshot(self, event_id: str) -> Optional[bytes]:
         """
         Fetch the best snapshot for an event.
+        Includes bbox and crop parameters to match UI behavior and improve reliability.
         """
         url = f"{self.base_url}/api/events/{event_id}/snapshot.jpg"
+        params = {"bbox": 1, "crop": 1, "quality": 100}
         try:
-            response = requests.get(url, timeout=10)
+            response = requests.get(url, params=params, timeout=10)
             response.raise_for_status()
+            if len(response.content) == 0:
+                return None
             return response.content
         except requests.RequestException:
             return None

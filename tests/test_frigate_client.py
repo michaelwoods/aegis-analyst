@@ -52,7 +52,9 @@ class TestFrigateClient(unittest.TestCase):
         self.assertEqual(snapshot, b"image_data")
 
         mock_get.assert_called_with(
-            "http://mock-frigate:5000/api/events/123/snapshot.jpg", timeout=10
+            "http://mock-frigate:5000/api/events/123/snapshot.jpg",
+            params={"bbox": 1, "crop": 1, "quality": 100},
+            timeout=10,
         )
 
     @patch("aegis_analyst.frigate_client.requests.get")

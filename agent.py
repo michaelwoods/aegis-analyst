@@ -59,10 +59,15 @@ def run_iteration(config, frigate, inference, ha, analyst, publisher):
         snapshots = []
 
         # 1. Try dedicated snapshot
+        if not event.has_snapshot:
+            logger.info(f"Event {event.id} metadata indicates no snapshot saved.")
+
         main_snapshot = frigate.get_snapshot(event.id)
 
         # 2. Fallback: Extract from video recording if snapshot fails
         if not main_snapshot:
+            # Brief sleep to allow Frigate to finish writing if event is very recent
+            time.sleep(1)
             logger.info(
                 f"Snapshot missing for {event.id}, attempting extraction from video..."
             )
@@ -116,9 +121,7 @@ def run_iteration(config, frigate, inference, ha, analyst, publisher):
 
     # Publish to MQTT
     logger.info("Publishing to Home Assistant via MQTT...")
-    publisher.publish_run(
-        report=report, stats=stats, total_events=len(enriched_events)
-    )
+    publisher.publish_run(report=report, stats=stats, total_events=len(enriched_events))
     logger.info("Done.")
 
 
@@ -141,14 +144,16 @@ def run_agent():
         logger.error(f"Failed to initialize components: {e}")
         return
 
-    logger.info(f"Agent started. Polling interval: {config.system.polling_interval_minutes} minutes.")
+    logger.info(
+        f"Agent started. Polling interval: {config.system.polling_interval_minutes} minutes."
+    )
 
     while True:
         try:
             run_iteration(config, frigate, inference, ha, analyst, publisher)
         except Exception as e:
             logger.error(f"Error during iteration: {e}")
-        
+
         logger.info(f"Sleeping for {config.system.polling_interval_minutes} minutes...")
         time.sleep(config.system.polling_interval_minutes * 60)
 

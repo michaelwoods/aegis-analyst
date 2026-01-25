@@ -20,20 +20,26 @@ class InferenceEngine:
         """
         valid_snapshots = []
         for s in snapshots:
-            if not s:
+            if not s or len(s) < 10:
                 continue
+
             # Validate image format using magic bytes to prevent Ollama crashes (SIGSEGV).
-            # We accept:
-            # - JPEG: Starts with b'\xff\xd8'
-            # - PNG:  Starts with b'\x89PNG'
-            # - WebP: Starts with b'RIFF' (Frigate thumbnails are often WebP)
-            if len(s) > 4 and (
-                s.startswith(b"\xff\xd8")
-                or s.startswith(b"\x89PNG")
-                or s.startswith(b"RIFF")
-            ):
-                # If it's WebP (RIFF), convert to JPEG for compatibility
-                if s.startswith(b"RIFF"):
+            is_valid = False
+            fmt = "unknown"
+
+            if s.startswith(b"\xff\xd8"):
+                is_valid = True
+                fmt = "JPEG"
+            elif s.startswith(b"\x89PNG"):
+                is_valid = True
+                fmt = "PNG"
+            elif s.startswith(b"RIFF") and b"WEBP" in s[8:16]:
+                is_valid = True
+                fmt = "WebP"
+
+            if is_valid:
+                # If it's WebP, convert to JPEG for maximum compatibility with all VLMs
+                if fmt == "WebP":
                     try:
                         from PIL import Image
 
@@ -41,10 +47,11 @@ class InferenceEngine:
                             with BytesIO() as output:
                                 img.convert("RGB").save(output, format="JPEG")
                                 s = output.getvalue()
+                                logger.debug("Successfully converted WebP to JPEG")
                     except ImportError:
                         logger.error(
                             "Pillow (PIL) is not installed. WebP conversion skipped. "
-                            "Ensure 'pillow' is in requirements.txt and system dependencies exist."
+                            "Ensure 'pillow' is in requirements.txt."
                         )
                     except Exception as e:
                         logger.warning(
@@ -53,8 +60,6 @@ class InferenceEngine:
 
                 valid_snapshots.append(s)
             else:
-                # Log the first 20 bytes to help debug new formats or error messages (e.g. HTML/JSON)
-                # returned by the upstream server instead of an image.
                 logger.warning(
                     f"Skipping invalid image data (len={len(s)} bytes). "
                     f"Header: {s[:20]!r}"

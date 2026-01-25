@@ -1,0 +1,22 @@
+services:
+  agent:
+    build: .
+    volumes:
+      - .:/app
+    environment:
+      - PYTHONUNBUFFERED=1
+    # GPU support would go here, but for testing config/logic we don't strictly need it yet.
+    # We will add the runtime: nvidia later or comment it out for now as per bootstrap guidance.
+    # GPU support - Uncomment for production with NVIDIA Runtime
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+    # For now, to allow running on systems without nvidia runtime for basic logic tests:
+    # We might need to make the gpu part optional or overrideable.
+    # But adhering to bootstrap:
+    
+  # Mock services could be added here for integration testing (e.g. mock frigate/ollama)

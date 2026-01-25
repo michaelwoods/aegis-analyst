@@ -6,14 +6,15 @@ A resilient, edge-optimized middleware that bridges the gap between **Frigate NV
 
 *   **Edge Optimized:** Designed specifically for consumer hardware (e.g., NVIDIA GTX 1060 6GB).
 *   **Fail-Over Inference:** Automatically switches from a high-quality 7B model (LLaVA) to a lightweight 1.8B model (Moondream) if VRAM is exhausted, ensuring continuous operation.
-*   **Home Assistant Integration:** Automatically discovered via MQTT, pushing a daily "AI Digest" and event logs to a sensor.
-*   **Batch Processing:** intelligently batches requests to prevent thermal throttling and maintain system stability.
+*   **Home Assistant Integration:** Automatically discovered via MQTT, pushing a daily "AI Digest" and granular event statistics.
+*   **Batch Processing:** Intelligently batches requests to prevent thermal throttling and maintain system stability.
+*   **Context Aware:** Correlates visual events with Home Assistant sensor data (e.g., "Person detected" + "Door opened").
 
 ## 🛠️ Architecture
 
 1.  **Perception:** [Frigate NVR](https://frigate.video/) detects objects. The agent retrieves visual evidence using a **robust fallback strategy** (Snapshot -> Video Frame -> Thumbnail) and validates the image format (supports JPEG, PNG, WebP).
 2.  **Analysis:** A Vision LLM (e.g., LLaVA) describes the scene.
-3.  **Investigation:** The agent queries Home Assistant's History API to correlate visual events with sensor data (e.g., "Person detected" + "Door opened").
+3.  **Investigation:** The agent queries Home Assistant's History API to correlate visual events with sensor data.
 4.  **Reporting:** A Text LLM (e.g., Llama 3) synthesizes a dense, narrative Daily Report.
 5.  **Presentation:** Results are published via **MQTT** as granular sensors for easy graphing and dashboarding.
 
@@ -33,31 +34,18 @@ This project is optimized for edge hardware with limited VRAM.
 *   **Fail-over Pattern:** If the primary model causes an Out-Of-Memory (OOM) error, the system automatically degrades to the fallback model to ensure reporting continuity.
 
 ## ⚙️ Installation & Setup
-... (rest of setup) ...
-
-### 4. Automation (Optional)
-To run the agent on a schedule (e.g., every hour) without Docker, you can use **Cron**:
-
-```bash
-# Example: Run every hour
-0 * * * * /path/to/aegis-analyst/.venv/bin/python /path/to/aegis-analyst/agent.py >> /var/log/aegis_analyst.log 2>&1
-```
-
-## 🛠️ Troubleshooting
-
-*   **`requests.exceptions.ConnectionError`**: Ensure Ollama is running and binding to `0.0.0.0` if the agent is running inside Docker.
-*   **`Ollama error: CUDA out of memory`**: The agent should auto-switch to `moondream`. If it still fails, reduce `batch_limit` in `config.yaml` or ensure no other processes are consuming VRAM.
-*   **Home Assistant shows "Unknown"**: The sensors are only created after the first successful run. Run the agent once manually to initialize the entities.
-
 
 ### 1. Prepare Ollama
 Run these commands on your host machine to pull the required models:
 
 ```bash
-# Primary Model (Higher quality, needs ~4.8GB VRAM)
+# Vision Model
 ollama pull llava:7b
 
-# Fallback Model (Edge optimized, needs ~1.6GB VRAM)
+# Analyst Model
+ollama pull llama3
+
+# Fallback Model (Edge optimized)
 ollama pull moondream
 ```
 
@@ -76,10 +64,10 @@ cp config.example.yaml config.yaml
 Edit `config.yaml` to match your network environment:
 *   **Frigate URL:** e.g., `http://192.168.1.50:5000`
 *   **Ollama:**
-    *   `vision_model`: e.g., `llava:7b` (for image analysis)
-    *   `text_model`: e.g., `llama3` (for report generation)
-    *   `fallback_model`: e.g., `moondream` (for edge devices)
-*   **MQTT Broker:** e.g., `192.168.1.50` (Ensure MQTT integration is enabled in Home Assistant).
+    *   `vision_model`: e.g., `llava:7b`
+    *   `text_model`: e.g., `llama3`
+    *   `fallback_model`: e.g., `moondream`
+*   **MQTT Broker:** e.g., `192.168.1.50`
 *   **Home Assistant:**
     *   `context_entities`: List of sensors (e.g., `binary_sensor.front_door`) to query for historical context.
 
@@ -90,13 +78,21 @@ Start the agent container using the production profile:
 docker compose --profile prod up -d
 ```
 
+### 4. Automation (Optional)
+To run the agent on a schedule (e.g., every hour) without Docker, you can use **Cron**:
+
+```bash
+# Example: Run every hour
+0 * * * * /path/to/aegis-analyst/.venv/bin/python /path/to/aegis-analyst/agent.py >> /var/log/aegis_analyst.log 2>&1
+```
+
 ## 📊 Home Assistant Dashboard
 The agent uses **MQTT Discovery** to automatically create devices and entities.
 
 ### Key Sensors
-*   `sensor.aegis_analyst_status`: Current operational state (e.g., "Processed 50 events").
-*   `sensor.aegis_analyst_daily_report`: Contains the full narrative summary in its `content` attribute.
-*   `sensor.aegis_analyst_stat_[label]`: Individual count sensors for each object type (e.g., `sensor.aegis_analyst_stat_person`).
+*   `sensor.aegis_analyst_status`: Current operational state.
+*   `sensor.aegis_analyst_daily_report`: Full narrative summary in its `content` attribute.
+*   `sensor.aegis_analyst_stat_[label]`: Individual count sensors for each object type.
 
 ### Lovelace Card Example
 Visualize the report using a **Markdown Card**:
@@ -118,29 +114,28 @@ cards:
 
 ## 🧑‍💻 Development
 
-### Environment
-We use a Docker-based workflow to ensure consistency.
+We use a `Makefile` to enforce quality standards.
 
 ```bash
-# Build the image
-docker compose build
-
-# Run unit tests
-docker compose run --rm agent python3 -m unittest discover tests
+make install   # Setup environment
+make lint      # Run Ruff linter
+make type-check# Run MyPy
+make test      # Run all tests
+make check     # Run all of the above
 ```
 
-### Project Structure
-*   `agent.py`: Main entry point and orchestration loop.
-*   `aegis_analyst/`: Core logic packages (Frigate Client, Inference Engine, Publisher).
-*   `tests/`: Unit tests mirroring the package structure.
-*   `AGENTS.md`: Documentation on internal agent architecture and patterns.
+## 🛠️ Troubleshooting
+
+*   **`requests.exceptions.ConnectionError`**: Ensure Ollama is running and binding to `0.0.0.0` if the agent is running inside Docker.
+*   **`Ollama error: CUDA out of memory`**: The agent should auto-switch to `moondream`. If it still fails, reduce `batch_limit` in `config.yaml`.
+*   **Home Assistant shows "Unknown"**: The sensors are only created after the first successful run.
 
 ## 🤝 Contributing
 1.  Fork the repository.
 2.  Create a feature branch (`git checkout -b feature/amazing-feature`).
 3.  Commit your changes.
-4.  Run tests to ensure no regressions.
+4.  Run tests (`make check`).
 5.  Open a Pull Request.
 
 ## 📄 License
-MIT License
+MIT License - Copyright (c) 2026 Michael Woods

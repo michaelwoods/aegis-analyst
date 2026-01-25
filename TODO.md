@@ -36,4 +36,6 @@
 - [ ] **Frigate Enrichment:** Write analysis results back to Frigate events (sub_label/description).
 - [ ] **Facial Recognition:** Integrate person identification using Frigate's GenAI tools.
 - [ ] **License Plate Recognition (LPR):** Add LPR processing for vehicle events.
-- [ ] **Speed Estimation:** Implement vehicle speed checking using motion analysis.
+- [ ] Support for multiple Frigate instances.
+- [ ] Add a CICD GitHub Actions workflow to publish a Docker image.
+- [ ] Implement a simple web UI for history and manual reports.

@@ -9,6 +9,8 @@ class FrigateConfig(BaseModel):
     url: str
     cameras: Optional[list[str]] = None
     zones: Optional[list[str]] = None
+    write_back_enabled: bool = Field(default=False)
+    write_back_target: str = Field(default="sub_label", description="Target field: 'sub_label' or 'description'")
 
 
 class OllamaConfig(BaseModel):

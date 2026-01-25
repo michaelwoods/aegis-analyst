@@ -1,8 +1,11 @@
 frigate:
-  url: "http://192.168.1.50:5000"
+  url: "http://frigate:5000"
   cameras:
-    - front_door
-    - driveway
+    - "front_door"
+  zones:
+    - "driveway"
+  write_back_enabled: false
+  write_back_target: "sub_label" # Options: "sub_label", "description"
 
 ollama:
   url: "http://localhost:11434"

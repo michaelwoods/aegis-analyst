@@ -57,7 +57,12 @@ def mock_infrastructure():
 def integration_config():
     # Config that points to our local MockServer
     return AppConfig(
-        frigate=FrigateConfig(url="http://localhost:9090", cameras=["front_door"]),
+        frigate=FrigateConfig(
+            url="http://localhost:9090", 
+            cameras=["front_door"],
+            write_back_enabled=True,
+            write_back_target="sub_label"
+        ),
         ollama=OllamaConfig(
             url="http://localhost:9090",
             vision_model="llava",

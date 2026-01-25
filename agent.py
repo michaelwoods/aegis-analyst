@@ -91,6 +91,14 @@ def process_event(i, total_found, event, config, frigate, inference, ha, enriche
         prompt = f"Describe this {event.label} detected on {event.camera} camera. Focus on security relevant details like clothing, activity, or vehicle type."
         description = inference.analyze(snapshots, prompt)
 
+        # 4. Optional: Write back to Frigate
+        if config.frigate.write_back_enabled:
+            if config.frigate.write_back_target == "description":
+                frigate.set_description(event.id, description)
+            else:
+                # Default to sub_label
+                frigate.set_sub_label(event.id, description)
+
     # Investigation (HA Context)
     context_start = start_dt - timedelta(seconds=10)
     context_end = end_dt + timedelta(seconds=10)

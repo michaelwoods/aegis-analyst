@@ -27,7 +27,7 @@ class MockServicesHandler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "image/jpeg")
             self.end_headers()
-            self.wfile.write(b"fake_image_bytes")
+            self.wfile.write(b"\xff\xd8\xff\xe0\x00\x10JFIF" + b"fake_image_bytes")
             return
 
         # Home Assistant: History
@@ -52,6 +52,19 @@ class MockServicesHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
+        # Frigate: Set sub_label or description
+        if "/api/events/" in self.path and ("/sub_label" in self.path or "/description" in self.path):
+            content_len = int(self.headers.get("Content-Length", 0))
+            body = self.rfile.read(content_len)
+            
+            # Store for verification in tests (via a global or shared state if needed, 
+            # but for now we just return 200)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(json.dumps({"success": True}).encode())
+            return
+
         # Ollama: Generate
         if "/api/generate" in self.path:
             content_len = int(self.headers.get("Content-Length", 0))

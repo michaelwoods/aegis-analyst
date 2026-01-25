@@ -95,3 +95,35 @@ class FrigateClient:
         except requests.RequestException as e:
             logger.error(f"Error fetching thumbnail for event {event_id}: {e}")
             return None
+
+    def set_sub_label(self, event_id: str, sub_label: str) -> bool:
+        """
+        Set the sub_label for an event.
+        Endpoint: POST /api/events/<event_id>/sub_label
+        """
+        url = f"{self.base_url}/api/events/{event_id}/sub_label"
+        payload = {"subLabel": sub_label}
+        try:
+            response = requests.post(url, json=payload, timeout=10)
+            response.raise_for_status()
+            logger.info(f"Successfully set sub_label for {event_id}")
+            return True
+        except requests.RequestException as e:
+            logger.error(f"Error setting sub_label for {event_id}: {e}")
+            return False
+
+    def set_description(self, event_id: str, description: str) -> bool:
+        """
+        Set the description for an event.
+        Endpoint: POST /api/events/<event_id>/description
+        """
+        url = f"{self.base_url}/api/events/{event_id}/description"
+        payload = {"description": description}
+        try:
+            response = requests.post(url, json=payload, timeout=10)
+            response.raise_for_status()
+            logger.info(f"Successfully set description for {event_id}")
+            return True
+        except requests.RequestException as e:
+            logger.error(f"Error setting description for {event_id}: {e}")
+            return False

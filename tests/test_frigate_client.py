@@ -91,6 +91,36 @@ class TestFrigateClient(unittest.TestCase):
             timeout=10,
         )
 
+    @patch("aegis_analyst.frigate_client.requests.post")
+    def test_set_sub_label(self, mock_post):
+        mock_response = Mock()
+        mock_response.raise_for_status.return_value = None
+        mock_post.return_value = mock_response
+
+        success = self.client.set_sub_label("123", "new_sub_label")
+        
+        self.assertTrue(success)
+        mock_post.assert_called_with(
+            "http://mock-frigate:5000/api/events/123/sub_label",
+            json={"subLabel": "new_sub_label"},
+            timeout=10
+        )
+
+    @patch("aegis_analyst.frigate_client.requests.post")
+    def test_set_description(self, mock_post):
+        mock_response = Mock()
+        mock_response.raise_for_status.return_value = None
+        mock_post.return_value = mock_response
+
+        success = self.client.set_description("123", "new_description")
+        
+        self.assertTrue(success)
+        mock_post.assert_called_with(
+            "http://mock-frigate:5000/api/events/123/description",
+            json={"description": "new_description"},
+            timeout=10
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

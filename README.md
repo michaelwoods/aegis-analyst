@@ -107,7 +107,7 @@ To run the agent on a schedule (e.g., every hour) without Docker, you can use **
 ## 📊 Home Assistant Dashboard
 The agent uses **MQTT Discovery** to automatically create devices and entities.
 
-![Aegis Analyst Dashboard](docs/screenshot.png)
+<img src="docs/screenshot.png" alt="Aegis Analyst Dashboard" width="600">
 
 ### Key Sensors
 *   `sensor.aegis_analyst_status`: Current operational state.

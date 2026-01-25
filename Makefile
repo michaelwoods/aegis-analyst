@@ -1,13 +1,16 @@
 .PHONY: all check test lint type-check install clean
 
-# Default to system python if venv not found (e.g. inside Docker)
-PYTHON := python3
-PIP := pip
+# Default to system python
+PYTHON ?= python3
+PIP ?= pip
 
-# If .venv exists locally, use it
-ifneq (,$(wildcard ./.venv/bin/python3))
-    PYTHON := ./.venv/bin/python3
-    PIP := ./.venv/bin/pip
+# If .venv exists locally AND PYTHON was not overridden, try to use venv
+# We check if 'python3' matches the default to avoid overriding an explicit env var
+ifeq ($(PYTHON),python3)
+    ifneq (,$(wildcard ./.venv/bin/python3))
+        PYTHON := ./.venv/bin/python3
+        PIP := ./.venv/bin/pip
+    endif
 endif
 
 all: check
@@ -19,7 +22,7 @@ install:
 check: lint type-check test
 
 test:
-	@echo "Running Tests..."
+	@echo "Running Tests with $(PYTHON)..."
 	$(PYTHON) -m pytest tests/
 
 lint:

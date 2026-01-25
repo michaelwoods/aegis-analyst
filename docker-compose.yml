@@ -44,4 +44,6 @@ services:
     container_name: nvr-agent-test
     volumes:
       - .:/app
+    environment:
+      - PYTHON=python3
     command: make check

@@ -1,6 +1,9 @@
 # syntax=docker/dockerfile:1
 FROM python:3.14-slim
 
+# Create a non-root user
+RUN groupadd -r appuser && useradd -r -g appuser -u 1000 appuser
+
 WORKDIR /app
 
 # Install system dependencies if needed (e.g. curl for healthchecks)
@@ -14,5 +17,11 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     pip install -r requirements.txt
 
 COPY . .
+
+# Change ownership of the app directory to the non-root user
+RUN chown -R appuser:appuser /app
+
+# Switch to non-root user
+USER appuser
 
 CMD ["python", "agent.py"]

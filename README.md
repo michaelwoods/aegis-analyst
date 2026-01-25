@@ -13,50 +13,21 @@ A resilient, edge-optimized middleware that bridges the gap between **Frigate NV
 ## 🛠️ Architecture
 
 ```mermaid
-graph TD
-    subgraph Edge_Infrastructure [Edge Infrastructure]
-        Frigate[Frigate NVR]
-        HA[Home Assistant]
-        Ollama[Ollama LLM Server]
-    end
-
-    subgraph Aegis_Analyst [Aegis Analyst Agent]
-        direction TB
-        FC[FrigateClient]
-        IE[InferenceEngine]
-        HC[HomeAssistantClient]
-        SA[SecurityAnalyst]
-        MP[MqttPublisher]
-    end
-
-    Frigate -- Events/Images --> FC
-    FC -- Image Data --> IE
-    IE -- Vision Inference Request --> Ollama
-    Ollama -- Visual Description --> IE
-    
-    FC -- Event Metadata --> HC
-    HC -- Sensor History Request --> HA
-    HA -- Context Data --> HC
-    
-    IE & HC -- Enriched Event --> SA
-    SA -- Text Synthesis Request --> Ollama
-    Ollama -- Daily Report --> SA
-    
-    SA -- Publish Run --> MP
-    MP -- MQTT Discovery/State --> HA
+graph LR
+    Frigate[Frigate NVR] -- Events & Images --> Agent[Aegis Analyst]
+    Agent -- Inference Requests --> Ollama[Ollama LLM]
+    Agent -- Context Queries --> HA[Home Assistant]
+    Agent -- Discovery & States --> MQTT[MQTT Broker]
+    MQTT --> HA
 ```
 
 ### 🧠 AI Inference Pipeline
 
 ```mermaid
-graph LR
-    Input[Frigate Event] --> Vision[Vision LLM]
-    Vision --> |Visual Context| Synthesis{Text LLM}
-    HA[HA Sensor History] --> |Temporal Context| Synthesis
-    Synthesis --> Output[Daily Security Narrative]
-    
-    style Vision fill:#f9f,stroke:#333,stroke-width:2px
-    style Synthesis fill:#bbf,stroke:#333,stroke-width:2px
+graph TD
+    Visual[Visual Evidence] -- Vision LLM --> Desc[Narrative Description]
+    Sensor[Sensor History] -- Context --> Desc
+    Desc -- Text LLM --> Final[Daily Security Briefing]
 ```
 
 1.  **Perception:** [Frigate NVR](https://frigate.video/) detects objects. The agent retrieves visual evidence using a **robust fallback strategy** (Snapshot -> Video Frame -> Thumbnail) and validates the image format (supports JPEG, PNG, WebP).

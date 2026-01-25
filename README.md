@@ -40,11 +40,14 @@ ollama pull moondream
 ```
 
 ### 2. Clone & Configure
-Clone the repository and set up your configuration:
+Clone the repository and set up your environment:
 
 ```bash
 git clone https://github.com/your-username/nvr-agent.git
 cd nvr-agent
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
 cp config.example.yaml config.yaml
 ```
 

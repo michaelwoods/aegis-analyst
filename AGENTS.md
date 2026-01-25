@@ -13,9 +13,16 @@ The VAA follows a **Deterministic-to-Probabilistic Pipeline**. It bridges the ga
   - Pattern: Polls for state changes (events) within a specific temporal window.
 - **`InferenceEngine` (The Reasoner):**
   - Responsibility: Interprets visual data into natural language.
-  - Pattern: **Fail-over Inference**. It prioritizes high-fidelity reasoning (`llava:7b`) but automatically downgrades to a more efficient model (`moondream`) when hardware constraints (6GB VRAM) are reached.
-- **`HomeAssistantPublisher` (The Reporter):**
-  - Responsibility: Translates internal intelligence into user-facing entities.
+  - Pattern: **Fail-over Inference**. It prioritizes high-fidelity reasoning using the configured `vision_model` (e.g., `llava:7b`) but automatically downgrades to a more efficient `fallback_model` (e.g., `moondream`) when hardware constraints are reached. It also supports multi-frame input for complex events.
+- **`HomeAssistantClient` (The Investigator):**
+  - Responsibility: Fetches temporal context from Home Assistant's History API.
+  - Pattern: Correlates Frigate events with sensor state changes (doors, locks) within the same time window.
+- **`SecurityAnalyst` (The Aggregator):**
+  - Responsibility: Synthesizes a daily narrative report using LangChain.
+  - Pattern: Uses a text-based LLM (e.g., `llama3`) to reason over the combined visual descriptions and Home Assistant context.
+- **`MqttPublisher` (The Reporter):**
+  - Responsibility: Translates internal intelligence into user-facing entities via MQTT.
+  - Pattern: **Home Assistant Discovery** automatically creates devices and sensors.
 
 ## 2. Decision Logic
 
@@ -35,6 +42,7 @@ The `InferenceEngine` uses a try-except block around the primary model call. If 
 - **Statelessness:** The agent is designed to be stateless. Persistence is handled by Frigate (history) and Home Assistant (state).
 - **Documentation Maintenance:** Always keep `README.md`, `AGENTS.md`, and `TODO.md` updated as features, architecture, and environment change.
 - **Thorough Testing:** Rigorous testing is paramount to ensure agentic reasoning is functional and effective. All new features must include unit tests in the `tests/` directory, utilizing mocks for external API calls. Integration tests should be used to verify complex multi-stage pipelines.
+- **Engineering Best Practices:** Adhere to standard software engineering best practices, including the use of virtual environments (`venv`) for dependency isolation, proper git commit discipline, and modular code design. This ensures project correctness and long-term maintainability.
 - **Environment:** Use the provided Docker environment to ensure dependency parity across development and edge deployments.
 
 ## 4. Future: MCP Integration

@@ -14,8 +14,8 @@ def ollama_config():
 
 @pytest.fixture
 def analyst(ollama_config):
-    # Patch the LLMChain initialization or the LLM itself
-    with patch('nvr_agent.analyst.Ollama'), patch('nvr_agent.analyst.LLMChain'):
+    # Patch the Ollama initialization
+    with patch('nvr_agent.analyst.Ollama'):
         return SecurityAnalyst(ollama_config)
 
 def test_generate_report(analyst):
@@ -29,7 +29,7 @@ def test_generate_report(analyst):
         }
     ]
     
-    with patch.object(analyst.summary_chain, 'run', return_value="Summary: All good.") as mock_run:
-        report = analyst.generate_report(events)
-        assert report == "Summary: All good."
-        mock_run.assert_called_once()
+    analyst.llm.invoke.return_value = "Summary: All good."
+    analyst.llm.return_value = "Summary: All good."
+    report = analyst.generate_report(events)
+    assert report == "Summary: All good."

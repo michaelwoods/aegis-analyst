@@ -1,4 +1,19 @@
-Video Analysis Agent: Project Bootstrap Guide1. Project OverviewThe Video Analysis Agent (VAA) is a specialized middleware designed to bridge the gap between deterministic object detection (Frigate NVR) and probabilistic semantic understanding (Large Multimodal Models).It operates as a resilient batch process that:Ingests security events from Frigate NVR.Analyzes event snapshots using a local Vision-Language Model (VLM) running on constrained hardware (NVIDIA GTX 1060 6GB).Synthesizes narrative reports and statistics.Publishes intelligence to Home Assistant for user consumption.2. Architecture & Hardware Constraints2.1 The "Edge Intelligence" StackDetection Layer: Frigate NVR + Google Coral TPU (Real-time object identification).Semantic Layer: Ollama + NVIDIA GTX 1060 6GB (Batch narrative description).Presentation Layer: Home Assistant (Dashboard visualization).2.2 Hardware Reality (GTX 1060 6GB)This project is strictly optimized for a 6GB VRAM buffer.Primary Model: LLaVA v1.5 7B (Quantized Q4_K_M takes ~4.8GB).Fallback Model: Moondream2 1.8B (Takes ~1.6GB).Constraint: The agent uses a "Fail-over Inference" pattern. If the 7B model causes an Out-Of-Memory (OOM) error, the system automatically degrades to the 1.8B model to ensure reporting continuity.3. PrerequisitesSoftwarePython: 3.11+Container Runtime: Docker & Docker Compose (Recommended)Frigate NVR: v0.13+ (Accessible via HTTP)Ollama: v0.1.30+ (Running on the host with GPU access)Home Assistant: With "Advanced Mode" enabled for Long-Lived Access Tokens.Hardware DriversNVIDIA Container Toolkit (configured to allow Docker to pass through the GPU).4. Installation & SetupStep 1: Clone and EnvironmentBashgit clone https://github.com/your-username/frigate-video-agent.git
+Video Analysis Agent: Project Bootstrap Guide1. Project OverviewThe Video Analysis Agent (VAA) is a specialized middleware designed to bridge the gap between deterministic object detection (Frigate NVR) and probabilistic semantic understanding (Large Multimodal Models).It operates as a resilient batch process that:Ingests security events from Frigate NVR.Analyzes event snapshots using a local Vision-Language Model (VLM) running on constrained hardware (NVIDIA GTX 1060 6GB).Synthesizes narrative reports and statistics.Publishes intelligence to Home Assistant for user consumption.2. Architecture & Hardware Constraints2.1 The "Edge Intelligence" StackDetection Layer: Frigate NVR + Google Coral TPU (Real-time object identification).Semantic Layer: Ollama + NVIDIA GTX 1060 6GB (Batch narrative description).Presentation Layer: Home Assistant via MQTT (Auto-discovery).
+2.2 Hardware Reality (GTX 1060 6GB)
+This project is strictly optimized for a 6GB VRAM buffer.
+Primary Vision Model: LLaVA v1.5 7B (Quantized Q4_K_M takes ~4.8GB).
+Primary Text Model: Llama 3 8B (for report synthesis).
+Fallback Model: Moondream2 1.8B.
+Constraint: The agent uses a "Fail-over Inference" pattern. If the primary vision model fails, it downgrades.
+
+3. Prerequisites
+Software
+Python: 3.11+
+MQTT Broker: Mosquitto or similar (Integrated with Home Assistant).
+Frigate NVR: v0.13+ (Accessible via HTTP).
+Ollama: v0.1.30+ (Running on the host with GPU access).
+Home Assistant: With MQTT Discovery enabled.
+4. Installation & SetupStep 1: Clone and EnvironmentBashgit clone https://github.com/your-username/frigate-video-agent.git
 cd frigate-video-agent
 python3 -m venv venv
 source venv/bin/activate
@@ -8,66 +23,58 @@ ollama pull llava:7b
 
 # Pull the Fallback Model (optimized for edge devices)
 ollama pull moondream
-Step 3: ConfigurationCopy the template and edit your environment details.Bashcp config.example.yaml config.yaml
+Step 3: Configuration
+Copy the template and edit your environment details.
+Bash
+cp config.example.yaml config.yaml
 nano config.yaml
-config.yaml Reference:YAMLfrigate:
+
+config.yaml Reference:
+YAML
+frigate:
   url: "http://192.168.1.50:5000"
-  # Optional: Filter specific cameras or zones
   cameras: 
     - "front_door"
-  zones:
-    - "driveway"
 
 ollama:
   url: "http://localhost:11434"
-  model: "llava:7b"
-  fallback_model: "moondream" # Critical for GTX 1060 stability
+  vision_model: "llava:7b"
+  text_model: "llama3"
+  fallback_model: "moondream"
+
+mqtt:
+  broker: "192.168.1.50"
+  topic_prefix: "nvr_agent"
 
 home_assistant:
   url: "http://192.168.1.50:8123"
-  token: "eyJ0..." # Long-Lived Access Token
-  sensor_entity: "sensor.frigate_ai_digest"
+  token: "eyJ0..." # For History API access
+  context_entities:
+    - "binary_sensor.front_door"
+    - "lock.front_door"
 
 system:
-  max_catchup_hours: 48 # Safety window
-  batch_limit: 50       # Prevent thermal throttling on older GPUs
-5. UsageManual Execution (Testing)Run the agent manually to verify connectivity and inference speed.Bashpython agent.py
-Check agent.log for "Inference successful" messages.Automated Execution (Cron)To run every morning at 6:00 AM:Bashcrontab -e
-# Add the following line:
-0 6 * * * /path/to/frigate-video-agent/venv/bin/python /path/to/frigate-video-agent/agent.py >> /var/log/frigate_agent.log 2>&1
-Docker Deployment (Production)The included Dockerfile passes the GPU through to the Python runtime.Bashdocker-compose up -d
-6. Home Assistant IntegrationThe agent pushes data via the REST API. You do not need to configure a sensor in configuration.yaml. The agent will create/update sensor.frigate_ai_digest automatically.Dashboard Card (Lovelace)Use the Markdown Card to visualize the rich text report.Card Configuration:YAMLtype: vertical-stack
+  max_catchup_hours: 48
+  batch_limit: 50
+  frames_per_event: 1
+
+5. Usage
+The agent publishes data via MQTT. Home Assistant will automatically discover a new device "NVR AI Agent" with a sensor `sensor.nvr_ai_digest`.
+
+Dashboard Card (Lovelace)
+Use the Markdown Card to visualize the rich text report.
+Card Configuration:
+YAML
+type: vertical-stack
 cards:
   - type: entity
-    entity: sensor.frigate_ai_digest
+    entity: sensor.nvr_ai_digest
     name: AI Scan Status
   - type: markdown
-    title: Security Events (Last 24h)
+    title: Daily Security Narrative
     content: >
-      ## 📊 Daily Summary
-      {% set stats = state_attr('sensor.frigate_ai_digest', 'statistics') %}
-      Total Events: {{ state_attr('sensor.frigate_ai_digest', 'total_events_scanned') }}
-      
+      {{ state_attr('sensor.nvr_ai_digest', 'daily_report') }}
 
-| Object | Count |
-| :--- | :--- |
-      {% for label, count in stats.items() %}
-
-| {{ label|capitalize }} | {{ count }} |
-      {% endfor %}
-
-      ## 📝 Event Log
-      {% set events = state_attr('sensor.frigate_ai_digest', 'events') %}
-      {% if events %}
-        {% for event in events %}
-        **{{ event.time }}** • *{{ event.camera|replace('_', ' ')|title }}*
-        > {{ event.description }}
-        
-        ---
-        {% endfor %}
-      {% else %}
-        No significant events detected.
-      {% endif %}
 7. Future Roadmap: MCP Integration
 This project is architected to evolve into a Model Context Protocol (MCP) server.
 

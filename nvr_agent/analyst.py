@@ -1,7 +1,6 @@
 from typing import List, Dict, Any
 from langchain_community.llms import Ollama
-from langchain.prompts import PromptTemplate
-from langchain.chains import LLMChain
+from langchain_core.prompts import PromptTemplate
 from nvr_agent.config import OllamaConfig
 
 class SecurityAnalyst:
@@ -9,7 +8,7 @@ class SecurityAnalyst:
         self.config = config
         self.llm = Ollama(base_url=config.url, model=config.text_model)
         
-        self.summary_template = PromptTemplate(
+        self.summary_prompt = PromptTemplate(
             input_variables=["events_json"],
             template="""
             You are a professional Security Analyst for a smart home. 
@@ -30,7 +29,7 @@ class SecurityAnalyst:
             - **Key Findings**: (Interesting observations)
             """
         )
-        self.summary_chain = LLMChain(llm=self.llm, prompt=self.summary_template)
+        self.chain = self.summary_prompt | self.llm
 
     def generate_report(self, events: List[Dict[str, Any]]) -> str:
         """
@@ -40,14 +39,7 @@ class SecurityAnalyst:
         events_json = json.dumps(events, indent=2)
         
         try:
-            response = self.summary_chain.run(events_json=events_json)
+            response = self.chain.invoke({"events_json": events_json})
             return response.strip()
         except Exception as e:
             return f"Error generating security report: {e}"
-
-    def enrich_event_description(self, event: Dict[str, Any], context: Dict[str, Any]) -> str:
-        """
-        (Optional) Use the LLM to refine an individual event description using context.
-        For now, we'll just aggregate context for the final report.
-        """
-        return event['description']

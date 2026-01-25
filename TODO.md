@@ -38,4 +38,5 @@
 - [ ] **License Plate Recognition (LPR):** Add LPR processing for vehicle events.
 - [ ] Support for multiple Frigate instances.
 - [ ] Add a CICD GitHub Actions workflow to publish a Docker image.
+- [ ] **MQTT Cleanup:** Implement logic to clear orphaned Home Assistant entities (via empty discovery payloads) when names change or statistics are no longer tracked.
 - [ ] Implement a simple web UI for history and manual reports.

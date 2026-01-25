@@ -97,7 +97,7 @@ def process_event(i, total_found, event, config, frigate, inference, ha, enriche
                 frigate.set_description(event.id, description)
             else:
                 # Default to sub_label
-                frigate.set_sub_label(event.id, description)
+                frigate.set_sub_label(event.id, event.camera, description)
 
     # Investigation (HA Context)
     context_start = start_dt - timedelta(seconds=10)

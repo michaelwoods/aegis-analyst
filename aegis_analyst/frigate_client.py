@@ -74,7 +74,7 @@ class FrigateClient:
         params = {"timestamp": timestamp}
 
         try:
-            response = requests.get(url, params=params, timeout=15)
+            response = requests.post(url, json=params, timeout=15) if False else requests.get(url, params=params, timeout=15)
             response.raise_for_status()
             return response.content
         except requests.RequestException as e:
@@ -96,13 +96,19 @@ class FrigateClient:
             logger.error(f"Error fetching thumbnail for event {event_id}: {e}")
             return None
 
-    def set_sub_label(self, event_id: str, sub_label: str) -> bool:
+    def set_sub_label(self, event_id: str, camera: str, sub_label: str) -> bool:
         """
         Set the sub_label for an event.
         Endpoint: POST /api/events/<event_id>/sub_label
         """
         url = f"{self.base_url}/api/events/{event_id}/sub_label"
-        payload = {"subLabel": sub_label}
+        # Truncate to 100 chars as sub_label is intended to be short
+        truncated_label = (sub_label[:97] + "...") if len(sub_label) > 100 else sub_label
+        payload = {
+            "subLabel": truncated_label,
+            "subLabelScore": 1.0,
+            "camera": camera
+        }
         try:
             response = requests.post(url, json=payload, timeout=10)
             response.raise_for_status()
@@ -118,7 +124,9 @@ class FrigateClient:
         Endpoint: POST /api/events/<event_id>/description
         """
         url = f"{self.base_url}/api/events/{event_id}/description"
-        payload = {"description": description}
+        # Truncate to 1000 chars for safety
+        truncated_desc = (description[:997] + "...") if len(description) > 1000 else description
+        payload = {"description": truncated_desc}
         try:
             response = requests.post(url, json=payload, timeout=10)
             response.raise_for_status()

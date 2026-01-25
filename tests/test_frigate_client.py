@@ -97,12 +97,16 @@ class TestFrigateClient(unittest.TestCase):
         mock_response.raise_for_status.return_value = None
         mock_post.return_value = mock_response
 
-        success = self.client.set_sub_label("123", "new_sub_label")
+        success = self.client.set_sub_label("123", "front_door", "new_sub_label")
         
         self.assertTrue(success)
         mock_post.assert_called_with(
             "http://mock-frigate:5000/api/events/123/sub_label",
-            json={"subLabel": "new_sub_label"},
+            json={
+                "subLabel": "new_sub_label",
+                "subLabelScore": 1.0,
+                "camera": "front_door"
+            },
             timeout=10
         )
 

@@ -1,7 +1,14 @@
 .PHONY: all check test lint type-check install clean
 
-PYTHON := ./.venv/bin/python3
-PIP := ./.venv/bin/pip
+# Default to system python if venv not found (e.g. inside Docker)
+PYTHON := python3
+PIP := pip
+
+# If .venv exists locally, use it
+ifneq (,$(wildcard ./.venv/bin/python3))
+    PYTHON := ./.venv/bin/python3
+    PIP := ./.venv/bin/pip
+endif
 
 all: check
 

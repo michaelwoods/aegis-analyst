@@ -45,17 +45,17 @@ class TestPublisher(unittest.TestCase):
         
         # Check Report Attributes
         mock_client.publish.assert_any_call(
-            "aegis_test/daily_report/attributes", 
+            "aegis_test/daily_security_report/attributes", 
             json.dumps({"content": "Report content"}), 
             retain=True
         )
         
         # Check Statistics State
-        mock_client.publish.assert_any_call("aegis_test/stat_person/state", "5", retain=True)
-        mock_client.publish.assert_any_call("aegis_test/stat_car/state", "2", retain=True)
+        mock_client.publish.assert_any_call("aegis_test/person_count/state", "5", retain=True)
+        mock_client.publish.assert_any_call("aegis_test/car_count/state", "2", retain=True)
         
         # Check Dynamic Discovery for person (should happen once)
-        person_discovery = "homeassistant/sensor/aegis_analyst/stat_person/config"
+        person_discovery = "homeassistant/sensor/aegis_analyst/person_count/config"
         mock_client.publish.assert_any_call(person_discovery, unittest.mock.ANY, retain=True)
 
 if __name__ == '__main__':

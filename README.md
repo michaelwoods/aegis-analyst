@@ -89,13 +89,15 @@ To run the agent on a schedule (e.g., every hour) without Docker, you can use **
 ## 📊 Home Assistant Dashboard
 The agent uses **MQTT Discovery** to automatically create devices and entities.
 
+![Aegis Analyst Dashboard](screenshot.png)
+
 ### Key Sensors
 *   `sensor.aegis_analyst_status`: Current operational state.
-*   `sensor.aegis_analyst_daily_report`: Full narrative summary in its `content` attribute.
-*   `sensor.aegis_analyst_stat_[label]`: Individual count sensors for each object type.
+*   `sensor.aegis_analyst_daily_security_report`: Full narrative summary in its `content` attribute.
+*   `sensor.aegis_analyst_[label]_count`: Individual count sensors for each object type.
 
 ### Lovelace Card Example
-Visualize the report using a **Markdown Card**:
+Visualize the report using a **Vertical Stack** card:
 
 ```yaml
 type: vertical-stack
@@ -104,12 +106,16 @@ cards:
     entities:
       - entity: sensor.aegis_analyst_status
         name: Status
-      - entity: sensor.aegis_analyst_stat_person
+      - entity: sensor.aegis_analyst_bird_count
+        name: Birds Detected
+      - entity: sensor.aegis_analyst_car_count
+        name: Cars Detected
+      - entity: sensor.aegis_analyst_person_count
         name: People Detected
   - type: markdown
     title: Daily Security Briefing
-    content: >
-      {{ state_attr('sensor.aegis_analyst_daily_report', 'content') }}
+    content: |
+      {{ state_attr('sensor.aegis_analyst_daily_security_report', 'content') }}
 ```
 
 ## 🧑‍💻 Development

@@ -26,7 +26,7 @@ home_assistant:
 
 system:
   max_catchup_hours: 24
-  batch_limit: 100
+  batch_limit: 60
   frames_per_event: 1
   polling_interval_minutes: 60
   max_concurrent_tasks: 3

@@ -108,14 +108,14 @@ def test_end_to_end_pipeline(mock_infrastructure, integration_config):
         assert len(messages) > 0, "Agent did not publish any MQTT messages"
 
         # Find the report attributes payload
-        report_msg = next((m for m in messages if m["topic"].endswith("/daily_report/attributes")), None)
+        report_msg = next((m for m in messages if m["topic"].endswith("/daily_security_report/attributes")), None)
         assert report_msg is not None
         
         report_data = json.loads(report_msg["payload"])
         assert "Door opened" in report_data["content"] or "Summary" in report_data["content"]
 
         # Find statistics payload
-        stat_msg = next((m for m in messages if m["topic"].endswith("/stat_person/state")), None)
+        stat_msg = next((m for m in messages if m["topic"].endswith("/person_count/state")), None)
         assert stat_msg is not None
         assert stat_msg["payload"] == "1"
         

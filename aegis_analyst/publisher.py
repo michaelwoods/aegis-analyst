@@ -47,7 +47,7 @@ class MqttPublisher:
         # 2. Daily Report Sensor (Attributes contain the text)
         self._publish_discovery_payload(
             component="sensor",
-            object_id="daily_report",
+            object_id="daily_security_report",
             name="Daily Security Report",
             icon="mdi:script-text",
         )
@@ -64,7 +64,7 @@ class MqttPublisher:
         
         self._publish_discovery_payload(
             component="sensor",
-            object_id=f"stat_{label}",
+            object_id=f"{label}_count",
             name=f"{label.capitalize()} Count",
             icon="mdi:counter",
             state_class="measurement", # Allows long-term statistics graphing in HA
@@ -84,7 +84,7 @@ class MqttPublisher:
             "availability_topic": f"{self.config.topic_prefix}/status",
         }
         
-        if object_id == "daily_report":
+        if object_id == "daily_security_report":
              payload["json_attributes_topic"] = f"{self.config.topic_prefix}/{object_id}/attributes"
 
         if state_class:
@@ -108,12 +108,12 @@ class MqttPublisher:
 
         # 2. Update Report
         self.client.publish(
-            f"{self.config.topic_prefix}/daily_report/state", 
+            f"{self.config.topic_prefix}/daily_security_report/state", 
             "Available", 
             retain=True
         )
         self.client.publish(
-            f"{self.config.topic_prefix}/daily_report/attributes", 
+            f"{self.config.topic_prefix}/daily_security_report/attributes", 
             json.dumps({"content": report}), 
             retain=True
         )
@@ -122,7 +122,7 @@ class MqttPublisher:
         for label, count in stats.items():
             self._publish_stat_sensor(label)
             self.client.publish(
-                f"{self.config.topic_prefix}/stat_{label}/state", 
+                f"{self.config.topic_prefix}/{label}_count/state", 
                 str(count), 
                 retain=True
             )

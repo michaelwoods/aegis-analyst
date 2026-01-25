@@ -37,6 +37,6 @@
 - [ ] **Facial Recognition:** Integrate person identification using Frigate's GenAI tools.
 - [ ] **License Plate Recognition (LPR):** Add LPR processing for vehicle events.
 - [ ] Support for multiple Frigate instances.
-- [ ] Add a CICD GitHub Actions workflow to publish a Docker image.
-- [ ] **MQTT Cleanup:** Implement logic to clear orphaned Home Assistant entities (via empty discovery payloads) when names change or statistics are no longer tracked.
+- [x] Add a CICD GitHub Actions workflow to publish a Docker image.
+- [x] **MQTT Cleanup:** Implement logic to clear orphaned Home Assistant entities (via empty discovery payloads) when names change or statistics are no longer tracked.
 - [ ] Implement a simple web UI for history and manual reports.

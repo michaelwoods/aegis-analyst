@@ -24,11 +24,12 @@ class MockServicesHandler(BaseHTTPRequestHandler):
             return
 
         # Frigate: Get Review Snapshot
-        if "thumbnail.jpg" in self.path:
+        if "/thumbnail.jpg" in self.path:
             self.send_response(200)
             self.send_header("Content-Type", "image/jpeg")
             self.end_headers()
-            self.wfile.write(b"\xff\xd8\xff\xe0\x00\x10JFIF" + b"fake_review_bytes")
+            with open("tests/integration/dummy.jpg", "rb") as f:
+                self.wfile.write(f.read())
             return
 
         # Frigate: Get Events
@@ -47,12 +48,13 @@ class MockServicesHandler(BaseHTTPRequestHandler):
             self.wfile.write(json.dumps(response).encode())
             return
 
-        # Frigate: Get Snapshot
-        if "snapshot.jpg" in self.path:
+        # Frigate: Get Snapshot (including timestamp-based for GIFs)
+        if "/snapshot.jpg" in self.path:
             self.send_response(200)
             self.send_header("Content-Type", "image/jpeg")
             self.end_headers()
-            self.wfile.write(b"\xff\xd8\xff\xe0\x00\x10JFIF" + b"fake_image_bytes")
+            with open("tests/integration/dummy.jpg", "rb") as f:
+                self.wfile.write(f.read())
             return
 
         # Home Assistant: History

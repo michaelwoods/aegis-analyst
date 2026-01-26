@@ -11,6 +11,7 @@ from aegis_analyst.ha_client import HomeAssistantClient
 from aegis_analyst.inference_engine import InferenceEngine
 from aegis_analyst.persistence import PersistenceManager
 from aegis_analyst.publisher import MqttPublisher
+from aegis_analyst.utils import create_animated_gif
 
 # Configure Logging
 logging.basicConfig(
@@ -21,7 +22,7 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-def process_review(i, total_found, review, config, frigate, inference, ha, analyst, persistence, enriched_reviews, global_stats, camera_stats, lock):
+def process_review(i, total_found, review, config, frigate, inference, ha, analyst, persistence, publisher, enriched_reviews, global_stats, camera_stats, lock):
     """Worker function to process a single review item."""
     review_id = review.get("id")
     if persistence.is_review_processed(review_id):
@@ -49,6 +50,12 @@ def process_review(i, total_found, review, config, frigate, inference, ha, analy
     if not vision_description:
         # Fallback Perception - No existing description, we must generate one
         snapshot = frigate.get_review_snapshot(review_id)
+        
+        # Robust Fallback: If review snapshot is missing, try fetching from recordings
+        if not snapshot:
+            logger.info(f"Review snapshot missing for {review_id}, attempting to fetch frame from recording...")
+            snapshot = frigate.get_frame_from_recording(camera, start_time_ts)
+
         if snapshot:
             # Simple prompt for the VLM
             labels = review.get("data", {}).get("objects", [])
@@ -56,7 +63,7 @@ def process_review(i, total_found, review, config, frigate, inference, ha, analy
             prompt = f"Describe this {label_str} detected on {camera} camera. Focus on security relevant details."
             vision_description = inference.analyze([snapshot], prompt)
         else:
-            logger.warning(f"Skipping review {review_id}: No visual data found.")
+            logger.warning(f"Skipping review {review_id}: No visual data found in review item or recordings.")
             return
 
     # Investigation (HA Context)
@@ -80,6 +87,24 @@ def process_review(i, total_found, review, config, frigate, inference, ha, analy
             frigate.set_description(review_id, final_narrative)
         except Exception as e:
             logger.error(f"Failed write-back for review {review_id}: {e}")
+
+    # 5. Highlight Camera (GIF Style)
+    # We only publish highlights for high severity items (alert) to save bandwidth
+    if severity == "alert":
+        try:
+            # Fetch 3 frames: Start, Middle, End
+            mid_ts = (start_time_ts + end_time_ts) / 2
+            frames = []
+            for ts in [start_time_ts, mid_ts, end_time_ts]:
+                f = frigate.get_frame_from_recording(camera, ts)
+                if f:
+                    frames.append(f)
+            
+            if frames:
+                gif_data = create_animated_gif(frames)
+                publisher.publish_highlight(gif_data)
+        except Exception as e:
+            logger.error(f"Failed to generate highlight GIF for {review_id}: {e}")
 
     # Thread-safe updates
     with lock:
@@ -133,7 +158,7 @@ def run_iteration(config, frigate, inference, ha, analyst, persistence, publishe
         for i, review in enumerate(reviews, 1):
             executor.submit(
                 process_review, i, total_found, review, config, 
-                frigate, inference, ha, analyst, persistence, enriched_reviews, global_stats, camera_stats, lock
+                frigate, inference, ha, analyst, persistence, publisher, enriched_reviews, global_stats, camera_stats, lock
             )
 
     # Reporting (Synthesis)

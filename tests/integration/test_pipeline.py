@@ -135,6 +135,13 @@ def test_end_to_end_pipeline(mock_infrastructure, integration_config):
         stat_msg = next((m for m in messages if m["topic"].endswith("/alert_count/state")), None)
         assert stat_msg is not None
         assert stat_msg["payload"] == "1"
+
+        # VERIFY HIGHLIGHT CAMERA (GIF)
+        highlight_msg = next((m for m in messages if m["topic"].endswith("/highlight/image")), None)
+        assert highlight_msg is not None
+        assert len(highlight_msg["payload"]) > 0
+        # Verify it's a GIF (Magic bytes: 47 49 46 38)
+        assert highlight_msg["payload"].startswith(b"GIF8")
         
         print("\n--- Integration Test Success! ---")
         print(f"Report Generated: {report_data['content']}")

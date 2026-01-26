@@ -17,7 +17,7 @@ all: check
 
 install:
 	python3 -m venv .venv
-	$(PIP) install -r requirements.txt
+	$(PIP) install -r requirements-dev.txt
 
 check: lint type-check test
 

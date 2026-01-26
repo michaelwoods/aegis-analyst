@@ -63,9 +63,6 @@ genai:
   provider: ollama
   base_url: http://ollama:11434
   model: llava:7b # Or any supported VLM
-  roles:
-    - alert
-    - detection
 ```
 
 Aegis Analyst will automatically detect these descriptions and skip its internal VLM step, focusing entirely on Home Assistant correlation.

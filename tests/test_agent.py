@@ -31,8 +31,9 @@ class TestAgent(unittest.TestCase):
         mock_inference.analyze.return_value = "vision desc"
         mock_ha.get_context.return_value = {"ctx": []}
         mock_analyst.analyze_event.return_value = "narrative"
+        mock_publisher = MagicMock()
 
-        process_review(1, 1, review, mock_config, mock_frigate, mock_inference, mock_ha, mock_analyst, mock_persistence, enriched_reviews, global_stats, camera_stats, lock)
+        process_review(1, 1, review, mock_config, mock_frigate, mock_inference, mock_ha, mock_analyst, mock_persistence, mock_publisher, enriched_reviews, global_stats, camera_stats, lock)
 
         self.assertEqual(global_stats["alert"], 1)
         self.assertEqual(camera_stats["front_door"]["alert"], 1)
@@ -51,10 +52,11 @@ class TestAgent(unittest.TestCase):
         global_stats = {}
         camera_stats = {}
         lock = threading.Lock()
+        mock_publisher = MagicMock()
 
         review = {"id": "rev1"}
 
-        process_review(1, 1, review, mock_config, mock_frigate, mock_inference, mock_ha, mock_analyst, mock_persistence, enriched_reviews, global_stats, camera_stats, lock)
+        process_review(1, 1, review, mock_config, mock_frigate, mock_inference, mock_ha, mock_analyst, mock_persistence, mock_publisher, enriched_reviews, global_stats, camera_stats, lock)
 
         mock_inference.analyze.assert_not_called()
 
@@ -81,8 +83,9 @@ class TestAgent(unittest.TestCase):
         }
         mock_ha.get_context.return_value = {}
         mock_analyst.analyze_event.return_value = "correlated"
+        mock_publisher = MagicMock()
 
-        process_review(1, 1, review, mock_config, mock_frigate, mock_inference, mock_ha, mock_analyst, mock_persistence, enriched_reviews, global_stats, camera_stats, lock)
+        process_review(1, 1, review, mock_config, mock_frigate, mock_inference, mock_ha, mock_analyst, mock_persistence, mock_publisher, enriched_reviews, global_stats, camera_stats, lock)
 
         mock_inference.analyze.assert_not_called()
         mock_persistence.mark_review_processed.assert_called_once()

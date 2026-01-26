@@ -37,7 +37,7 @@ class MqttPublisher:
         }
 
     def _publish_main_sensors(self):
-        """Publish discovery for the static sensors (Status, Report)."""
+        """Publish discovery for the static sensors (Status, Report, Camera)."""
         # 1. Main Status Sensor
         self._publish_discovery_payload(
             component="sensor",
@@ -52,6 +52,14 @@ class MqttPublisher:
             object_id="daily_security_report",
             name="Daily Security Report",
             icon="mdi:script-text",
+        )
+
+        # 3. Highlight Camera
+        self._publish_discovery_payload(
+            component="camera",
+            object_id="highlight",
+            name="Highlight Camera",
+            icon="mdi:camera-iris",
         )
 
     def _publish_stat_sensor(self, label: str, camera: str | None = None):
@@ -87,12 +95,16 @@ class MqttPublisher:
         
         payload = {
             "name": name,
-            "state_topic": f"{self.config.topic_prefix}/{object_id}/state",
             "unique_id": f"aegis_analyst_{object_id}",
             "device": self._get_device_info(),
             "icon": icon,
             "availability_topic": f"{self.config.topic_prefix}/status",
         }
+
+        if component == "camera":
+            payload["topic"] = f"{self.config.topic_prefix}/{object_id}/image"
+        else:
+            payload["state_topic"] = f"{self.config.topic_prefix}/{object_id}/state"
         
         if object_id == "daily_security_report":
              payload["json_attributes_topic"] = f"{self.config.topic_prefix}/{object_id}/attributes"
@@ -101,6 +113,12 @@ class MqttPublisher:
             payload["state_class"] = state_class
 
         self.client.publish(topic, json.dumps(payload), retain=True)
+
+    def publish_highlight(self, image_data: bytes):
+        """Publish a binary image (e.g., animated GIF) to the highlight camera topic."""
+        topic = f"{self.config.topic_prefix}/highlight/image"
+        logger.info(f"Publishing new highlight image ({len(image_data)} bytes)")
+        self.client.publish(topic, image_data, retain=True)
 
     def _clear_discovery_payload(self, component: str, object_id: str):
         """Clear discovery payload to remove entity from Home Assistant."""

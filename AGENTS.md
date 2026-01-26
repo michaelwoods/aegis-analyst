@@ -29,6 +29,7 @@ Aegis Analyst implements a **Tiered Correlation Architecture**:
 - **Thorough Testing:** Rigorous testing is paramount to ensure agentic reasoning is functional and effective. All new features must include unit tests in the `tests/` directory, utilizing mocks for external API calls. Integration tests should be used to verify complex multi-stage pipelines.
 - **Engineering Best Practices:** Adhere to standard software engineering best practices, including the use of virtual environments (`venv`) for dependency isolation, proper git commit discipline, and modular code design. This ensures project correctness and long-term maintainability.
 - **Commit Cadence:** Always commit changes immediately after successful implementation and verification. Never omit the commit step to ensure a clear and recoverable history.
+- **Git Workflow:** Regularly update the `main` branch and rebase feature branches onto the latest `main` to ensure a clean, linear history and minimize merge conflicts.
 - **Environment:** Use the provided Docker environment to ensure dependency parity across development and edge deployments.
 
 ## 4. Future: MCP Integration

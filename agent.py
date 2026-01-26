@@ -49,6 +49,12 @@ def process_review(i, total_found, review, config, frigate, inference, ha, analy
     if not vision_description:
         # Fallback Perception - No existing description, we must generate one
         snapshot = frigate.get_review_snapshot(review_id)
+        
+        # Robust Fallback: If review snapshot is missing, try fetching from recordings
+        if not snapshot:
+            logger.info(f"Review snapshot missing for {review_id}, attempting to fetch frame from recording...")
+            snapshot = frigate.get_frame_from_recording(camera, start_time_ts)
+
         if snapshot:
             # Simple prompt for the VLM
             labels = review.get("data", {}).get("objects", [])
@@ -56,7 +62,7 @@ def process_review(i, total_found, review, config, frigate, inference, ha, analy
             prompt = f"Describe this {label_str} detected on {camera} camera. Focus on security relevant details."
             vision_description = inference.analyze([snapshot], prompt)
         else:
-            logger.warning(f"Skipping review {review_id}: No visual data found.")
+            logger.warning(f"Skipping review {review_id}: No visual data found in review item or recordings.")
             return
 
     # Investigation (HA Context)

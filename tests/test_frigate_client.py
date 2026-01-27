@@ -70,10 +70,9 @@ class TestFrigateClient(unittest.TestCase):
 
         self.assertEqual(frame, b"frame_data")
 
-        # Check that we called the correct URL with params
+        # Check that we called the correct URL with path params
         mock_get.assert_called_with(
-            "http://mock-frigate:5000/api/front_door/snapshot.jpg",
-            params={"timestamp": 1769256000.0},
+            "http://mock-frigate:5000/api/front_door/recordings/1769256000/snapshot.jpg",
             timeout=15,
         )
 

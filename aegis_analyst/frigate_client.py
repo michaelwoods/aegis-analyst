@@ -136,7 +136,7 @@ class FrigateClient:
         params = {"timestamp": timestamp}
 
         try:
-            response = requests.post(url, json=params, timeout=15) if False else requests.get(url, params=params, timeout=15)
+            response = requests.get(url, params=params, timeout=15)
             response.raise_for_status()
             return response.content
         except requests.RequestException as e:

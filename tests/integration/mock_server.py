@@ -7,7 +7,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 class MockServicesHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         # Frigate: Get Reviews
-        if self.path.startswith("/api/review") and "thumbnail.jpg" not in self.path:
+        if self.path.startswith("/api/review?") or self.path == "/api/review":
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
@@ -30,6 +30,15 @@ class MockServicesHandler(BaseHTTPRequestHandler):
             self.end_headers()
             with open("tests/integration/dummy.jpg", "rb") as f:
                 self.wfile.write(f.read())
+            return
+
+        # Frigate: Get Review Preview
+        if "/preview" in self.path and "/api/review/" in self.path:
+            self.send_response(200)
+            self.send_header("Content-Type", "image/gif")
+            self.end_headers()
+            # Valid 1x1 GIF magic bytes
+            self.wfile.write(b"GIF89a\x01\x00\x01\x00\x80\x00\x00\xff\xff\xff\x00\x00\x00!\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;")
             return
 
         # Frigate: Get Events

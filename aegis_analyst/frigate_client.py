@@ -105,6 +105,20 @@ class FrigateClient:
         except requests.RequestException:
             return None
 
+    def get_review_preview(self, review_id: str) -> Optional[bytes]:
+        """
+        Fetch the preview animation for a review item.
+        Spec: /api/review/:event_id/preview?format=gif
+        """
+        url = f"{self.base_url}/api/review/{review_id}/preview"
+        params = {"format": "gif"}
+        try:
+            response = requests.get(url, params=params, timeout=10)
+            response.raise_for_status()
+            return response.content
+        except requests.RequestException:
+            return None
+
     def get_frame_from_recording(
         self, camera: str, timestamp: float
     ) -> Optional[bytes]:

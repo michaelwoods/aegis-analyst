@@ -90,6 +90,21 @@ class TestFrigateClient(unittest.TestCase):
             timeout=10,
         )
 
+    @patch("aegis_analyst.frigate_client.requests.get")
+    def test_get_review_preview(self, mock_get):
+        mock_response = Mock()
+        mock_response.content = b"gif_data"
+        mock_response.raise_for_status.return_value = None
+        mock_get.return_value = mock_response
+
+        preview = self.client.get_review_preview("rev123")
+        self.assertEqual(preview, b"gif_data")
+        mock_get.assert_called_with(
+            "http://mock-frigate:5000/api/review/rev123/preview",
+            params={"format": "gif"},
+            timeout=10,
+        )
+
     @patch("aegis_analyst.frigate_client.requests.post")
     def test_set_sub_label(self, mock_post):
         mock_response = Mock()

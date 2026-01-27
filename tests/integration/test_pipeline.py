@@ -136,12 +136,15 @@ def test_end_to_end_pipeline(mock_infrastructure, integration_config):
         assert stat_msg is not None
         assert stat_msg["payload"] == "1"
 
-        # VERIFY HIGHLIGHT CAMERA (GIF)
+        # VERIFY HIGHLIGHT CAMERA (GIF or WebP)
         highlight_msg = next((m for m in messages if m["topic"].endswith("/highlight/image")), None)
         assert highlight_msg is not None
         assert len(highlight_msg["payload"]) > 0
-        # Verify it's a GIF (Magic bytes: 47 49 46 38)
-        assert highlight_msg["payload"].startswith(b"GIF8")
+        # Verify it's either a GIF (GIF8) or a WebP (RIFF....WEBP)
+        payload = highlight_msg["payload"]
+        is_gif = payload.startswith(b"GIF8")
+        is_webp = payload.startswith(b"RIFF") and b"WEBP" in payload[8:16]
+        assert is_gif or is_webp, f"Payload was neither GIF nor WebP: {payload[:20]!r}"
         
         print("\n--- Integration Test Success! ---")
         print(f"Report Generated: {report_data['content']}")

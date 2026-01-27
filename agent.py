@@ -88,23 +88,29 @@ def process_review(i, total_found, review, config, frigate, inference, ha, analy
         except Exception as e:
             logger.error(f"Failed write-back for review {review_id}: {e}")
 
-    # 5. Highlight Camera (GIF Style)
+    # 5. Highlight Camera (Visual Feedback)
     # We only publish highlights for high severity items (alert) to save bandwidth
     if severity == "alert":
         try:
-            # Fetch 3 frames: Start, Middle, End
-            mid_ts = (start_time_ts + end_time_ts) / 2
-            frames = []
-            for ts in [start_time_ts, mid_ts, end_time_ts]:
-                f = frigate.get_frame_from_recording(camera, ts)
-                if f:
-                    frames.append(f)
-            
-            if frames:
-                gif_data = create_animated_gif(frames)
-                publisher.publish_highlight(gif_data)
+            # First Choice: Use Frigate's native Preview WebP (Fast, high quality scrubber)
+            preview_bytes = frigate.get_review_preview(review_id)
+            if preview_bytes:
+                publisher.publish_highlight(preview_bytes)
+            else:
+                # Fallback: Manually create an animated GIF from 3 frames
+                logger.info(f"Native preview missing for {review_id}, generating custom GIF fallback...")
+                mid_ts = (start_time_ts + end_time_ts) / 2
+                frames = []
+                for ts in [start_time_ts, mid_ts, end_time_ts]:
+                    f = frigate.get_frame_from_recording(camera, ts)
+                    if f:
+                        frames.append(f)
+                
+                if frames:
+                    gif_data = create_animated_gif(frames)
+                    publisher.publish_highlight(gif_data)
         except Exception as e:
-            logger.error(f"Failed to generate highlight GIF for {review_id}: {e}")
+            logger.error(f"Failed to generate highlight visual for {review_id}: {e}")
 
     # Thread-safe updates
     with lock:
